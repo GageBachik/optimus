@@ -10850,7 +10850,7 @@ function importSources(db, bankDir, sources, now) {
     owned.add(id);
     const n = getNote(db, id);
     if (n) {
-      if (n.deleted_at || !samePath(getAttrs(db, id).source_path?.[0], s.file)) continue;
+      if (n.deleted_at || s.guess || !samePath(getAttrs(db, id).source_path?.[0], s.file)) continue;
       const domain = n.project === s.project ? s.domain ?? n.domain : s.domain;
       if (n.project === s.project && n.domain === domain) continue;
       move.run(s.project, domain, now, id);
@@ -10945,7 +10945,7 @@ function importClaudeMemory(db, bankDir, home2 = os6.homedir(), now = (/* @__PUR
     if (!existsSync17(memDir)) continue;
     const files = readdirSync10(memDir).filter((f) => f.endsWith(".md") && f !== "MEMORY.md" && statSync11(path21.join(memDir, f)).isFile()).sort();
     if (!files.length) continue;
-    const cwd = transcriptCwd(projDir) ?? resolveDashed(d), owner = cwd ? projectOf(cwd, home2) : { project: d, domain: null };
+    const cwd = transcriptCwd(projDir) ?? resolveDashed(d), owner = cwd ? projectOf(cwd, home2) : { project: d, domain: null, guess: true };
     for (const f of files) {
       const file = path21.join(memDir, f), fm = frontmatter(readFileSync16(file, "utf8"));
       const type = fm.metadata?.type ?? fm.type;

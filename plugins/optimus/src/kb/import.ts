@@ -12,7 +12,9 @@ import { redactSensitive } from '../lib/redaction.js';
 
 /** `moved` (2026-10-24): existing notes whose project or domain the attribution computed now differs from; see importSources. */
 export type ImportResult = { files: number; created: number; unchanged: number; moved: number };
-type Source = { file: string; title: string; project: string | null; domain: string | null; attrs: Record<string, string> };
+/** `guess`: the attribution is a last resort (an auto-memory whose cwd is in no transcript and no longer on disk), good enough to label a new
+ *  note but never to move an existing one: on 2026-12-03 it moved 82 notes from their projects to the dashed directory name once the folders were deleted. */
+type Source = { file: string; title: string; project: string | null; domain: string | null; attrs: Record<string, string>; guess?: boolean };
 
 const sha256 = (b: Buffer) => createHash('sha256').update(b).digest('hex');
 const none = { project: null, domain: null };
@@ -60,7 +62,7 @@ function importSources(db: Db, bankDir: string, sources: Source[], now: string):
     if (owned.has(id)) continue; owned.add(id);
     const n = getNote(db, id);
     if (n) {
-      if (n.deleted_at || !samePath(getAttrs(db, id).source_path?.[0], s.file)) continue;
+      if (n.deleted_at || s.guess || !samePath(getAttrs(db, id).source_path?.[0], s.file)) continue;
       const domain = n.project === s.project ? (s.domain ?? n.domain) : s.domain;
       if (n.project === s.project && n.domain === domain) continue;
       move.run(s.project, domain, now, id); exportNote(db, bankDir, id); moved++; continue;
@@ -144,7 +146,7 @@ export function importClaudeMemory(db: Db, bankDir: string, home = os.homedir(),
     if (!existsSync(memDir)) continue;
     const files = readdirSync(memDir).filter((f) => f.endsWith('.md') && f !== 'MEMORY.md' && statSync(path.join(memDir, f)).isFile()).sort();
     if (!files.length) continue;
-    const cwd = transcriptCwd(projDir) ?? resolveDashed(d), owner = cwd ? projectOf(cwd, home) : { project: d, domain: null };
+    const cwd = transcriptCwd(projDir) ?? resolveDashed(d), owner = cwd ? projectOf(cwd, home) : { project: d, domain: null, guess: true };
     for (const f of files) {
       const file = path.join(memDir, f), fm = frontmatter(readFileSync(file, 'utf8'));
       const type = fm.metadata?.type ?? fm.type; // older files carry `type` at the top level
