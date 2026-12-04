@@ -4,6 +4,7 @@ import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 process.env.OPTIMUS_HOME = mkdtempSync(path.join(tmpdir(), 'pm-'));
+process.env.CLAUDE_CONFIG_DIR = mkdtempSync(path.join(tmpdir(), 'cc-')); // never the real settings.json: a selected Freehand style adds runtime facts to the scaffold card
 process.env.OPTIMUS_TIER = 'scaffold'; // this file asserts the v1.7 strings and the blocking Stop; the frontier tier has its own test files
 const { sessionStart } = await import('../../src/hooks/session-start.js');
 test('resume/fork/subagent → nothing; compact → restore brief from task-state.json; startup → short card', async () => {
