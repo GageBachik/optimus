@@ -8,10 +8,12 @@
 
 ---
 
-Optimus is a Claude Code plugin. It runs as hooks and one MCP server inside your normal `claude` sessions and does four things:
+Optimus is a Claude Code plugin. It runs as hooks and one MCP server inside your normal `claude` sessions and does five things:
 
 - **Keeps big tool outputs out of your context.** Shell output over 10K characters, and search, fetch or MCP results over 20K, is stored on disk and replaced by a head-and-tail preview; `recall(id)` reopens it exactly when it is needed. File reads are left alone.
-- **Survives compaction.** Before Claude Code compacts, Optimus snapshots the goal, decisions, files, commands and measurements of the session; after compaction it checks what the summary dropped and puts it back.
+- **Makes your history searchable.** Since v1.8 the text of every session on the machine, its subagents and everything from before a compaction included, is kept in a local full-text index that outlives Claude Code's own 30-day cleanup. You and your sessions search it with `kb log`.
+- **Survives compaction.** A session can keep its own notes file, and Optimus hands it back word for word after every compaction, together with the goal, the open items and the files touched. Everything else is one `kb log search` away.
+- **Decides less for the strongest models.** On Opus, Fable and Mythos the briefs describe what exists instead of giving instructions, and the end-of-turn reminder no longer forces an extra turn. Other models keep the earlier behaviour.
 - **Keeps a knowledge bank.** Findings your sessions and their agents measure are recorded as notes with evidence, and the relevant ones are briefed into the next session that needs them, in this project or another. When nothing in the bank relates to a prompt, nothing is injected.
 - **Syncs across your devices.** The bank is a git repository of Markdown files. Push it, clone it, and every machine knows the same things.
 
@@ -46,30 +48,39 @@ Add-Content $PROFILE 'function kb { $p = claude plugin list --json | ConvertFrom
 Then set it up once:
 
 ```sh
-kb setup     # raises Claude Code's compaction window to 333K in ~/.claude/settings.json (backup kept) and records a device id
+kb setup     # in ~/.claude/settings.json (backup kept): compaction window 400K, Bash timeout ceiling two hours; records a device id
 kb init      # creates ~/knowledge-bank as a git repository with the starter domains
 kb doctor    # one PASS/WARN/FAIL line per check
 ```
 
 Restart Claude Code, or run `/reload-plugins` in an open session, so the hooks and the MCP server load. That is the whole setup: open `claude` in any project folder under your home directory and work as usual.
 
-`kb setup --append-claude-md` also appends the compaction checklist to `~/.claude/CLAUDE.md`; it is optional, the restore brief carries the same rules.
+What `kb setup` changes, and its flags:
+
+- It sets `autoCompactWindow` to 400000. A per-model entry left on `"auto"` is not touched; `--pin` writes 400000 into every per-model entry as well.
+- It sets `BASH_MAX_TIMEOUT_MS` to two hours, so a session may give a long command a timeout of up to 120 minutes (the default stays two minutes). A value you already set is kept. `--no-timeouts` skips this.
+- `--style` selects the optional **Freehand** output style, which describes the runtime in a few paragraphs and leaves the approach to the model. It is off unless you choose it. Its name in `/output-style` and in the `outputStyle` setting is `optimus:Freehand`. It applies to every session on every model and replaces Claude Code's coding instructions, and it is written for Opus, Fable and Mythos.
+- `--append-claude-md` appends the compaction checklist to `~/.claude/CLAUDE.md`. Optional.
+
+Running `kb setup` again changes nothing that is already set.
 
 ## What you will see
 
 - **At session start** a short brief: where the last session in this folder left off, and the findings in the bank most relevant to this project.
 - **On your first prompt** the folder is registered in the bank. Optimus writes a small `.kb.json` (project id and domain) at the folder root; commit it or git-ignore it, your call, the folder takes part as long as the file exists. The folder's files and name give a first guess of its domain (trading, solana, gen-l1, ios, tooling), and your first real prompt settles it. If nothing fits, Optimus asks once whether this is a new kind of project and creates the domain on your yes.
-- **On prompts that name something the bank knows** (a concept, another project) a few related findings, from this project's domain only.
-- **After compaction** the restore brief, with the items Claude Code's summary left out.
-- **At the end of a turn**, if the session stated measurements it did not record, Optimus asks it once to judge them and record the durable ones itself. Nothing is left for you to run; the drafts stay in `~/.optimus/projects/<project>/draft-findings.json` as a log.
+- **On prompts that name something the bank knows** (a concept, another project) a few related findings, this project's domain first. Pasted text does not count as naming something.
+- **After compaction** the restore brief: the session's own notes first, then the goal, open items and files, and the command that searches everything from before the compaction.
+- **At the end of a turn**, if the session stated measurements it did not record, Optimus lists them for the session to judge and record. On Opus, Fable and Mythos the list arrives with your next prompt; on other models it is asked at once, as an extra turn. Nothing is left for you to run; the drafts stay in `~/.optimus/projects/<project>/draft-findings.json` as a log.
 
-Agents your session spawns get the same project card and record what they measure on their own.
+Agents your session spawns are told about the bank and the history search, and their transcripts become searchable when they finish.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `kb doctor` | Checks the install, the bank, the window and hook collisions |
+| `kb doctor` | Checks the install, the bank, the compaction window per model, the history index and hook collisions |
+| `kb log search\|read\|sql` | Searches the history of every session on this machine (next section) |
+| `kb meter` | One line: how full the session's context is, where it compacts, how many compactions, how long it has run |
 | `kb map --open` | Opens the bank as a zoomable map of projects, approaches, findings and imported memories |
 | `kb write <file>` | Records the findings in a draft file (or any JSON spec) into the bank |
 | `kb project init --domain <d>` | Files the current folder under a domain by hand |
@@ -82,6 +93,37 @@ Agents your session spawns get the same project card and record what they measur
 | `kb build manifest\|brief\|validate` | Prepares a knowledge build of the imported memories: `manifest` lists a project's memories (every machine) and repo documents in shards for extractor agents, `brief --role extractor\|reviewer` prints an agent's instructions in the words of the project's domain template, `validate <spec.json>` refuses any record of a `kb write` spec that the template or its cited sources do not support (`--fix` drops the failing findings) |
 
 `kb` with no arguments lists everything.
+
+## Searching your history
+
+Every session's text (prompts, answers, tool calls and their full output, subagents) is indexed into `~/.optimus/log.sqlite` as you work. It stays on this machine and is kept until you prune it. Recognised secrets are stored redacted.
+
+```sh
+kb log search ECONNRESET retry              # every word must appear; this project's sessions
+kb log search "heap ceiling" --all --since 2026-11-01
+kb log search vwap* --tool Bash --limit 5   # prefix match, only Bash calls and their output
+kb log read e48213 --after 20               # open a hit (the e-number each result starts with) with what surrounds it
+kb log sql "SELECT tool, count(*) AS n FROM events WHERE role = 'tool_use' GROUP BY tool ORDER BY n DESC"
+kb log sessions                             # this project's sessions, newest first
+kb log stats                                # size of the index and what it covers
+```
+
+`kb log schema` lists the tables for `log sql`, which accepts read-only queries. `kb log prune --before <date> --apply` deletes older history.
+
+`kb meter` prints where a session stands, for example `context 212K of 400K window (compacts ~367K) · this session: 3 compactions · 3h12m · model claude-fable-5-2`. Outside a session, pass `--session <id>`.
+
+## Settings
+
+Optional keys in `~/.optimus/config.json`:
+
+| Key | What it does |
+|---|---|
+| `tier` | `auto` (default) picks by model: `frontier` for Opus, Fable and Mythos, `scaffold` for the rest. Set either to force it for every model; `scaffold` is the pre-1.8 behaviour |
+| `stopAsk` | The end-of-turn reminder: `auto` (default), `block` (ask at once, as an extra turn), `defer` (show it with the next prompt) or `off` |
+| `log.retainDays` | Delete history older than this many days. Unset: keep everything |
+| `offload.thresholdChars`, `offload.headLines`, `offload.tailLines` | When an output is offloaded (default 10,000 characters for shell output, 20,000 for other tools) and how many first and last lines the preview keeps (30 and 15) |
+
+A shell command that contains `#optimus:full` is never offloaded.
 
 ## The bank repository and a second device
 
@@ -109,11 +151,11 @@ Paste this into a Claude Code session and it will do the steps above for you:
 
 > Install the Optimus plugin from https://github.com/GageBachik/optimus. Run `claude plugin marketplace add GageBachik/optimus` and `claude plugin install optimus@optimus`. Find the plugin folder with `claude plugin list --json`: the entry with id `optimus@optimus`, field `readFromFolder` if present, else `installPath`; call it PLUGIN. Append the `kb` function from the README's Install section to my shell profile (`~/.zshrc` for zsh, `~/.bashrc` for bash, `$PROFILE` for PowerShell). Then run `node PLUGIN/dist/kb.js setup`, `node PLUGIN/dist/kb.js init` (or `node PLUGIN/dist/kb.js init --clone <url>` if I give you the URL of my private bank repository) and `node PLUGIN/dist/kb.js doctor` directly (your shell has no aliases), show me the doctor output, and remind me to restart Claude Code or run `/reload-plugins` so the hooks load.
 
-Notes for agents: state lives in `~/.optimus/` (sessions, drafts, blobs, `logs/hooks.log`, `metrics.jsonl`; override with `OPTIMUS_HOME`); the bank is `~/knowledge-bank/` (`notes/<kind>/*.md`; `templates/*.yaml` are the domains; override with `OPTIMUS_BANK` or `kb init --bank <dir>`); a project takes part when it has a `.kb.json` with `project_id` and `domain`; the MCP tools are `kb_brief`, `kb_find`, `kb_write`, `kb_compare`, `kb_link` and `recall`; the full design is in `docs/DESIGN.md`.
+Notes for agents: state lives in `~/.optimus/` (sessions, drafts, notes, blobs, the history index `log.sqlite`, `logs/hooks.log`, `metrics.jsonl`; override with `OPTIMUS_HOME`); the bank is `~/knowledge-bank/` (`notes/<kind>/*.md`; `templates/*.yaml` are the domains; override with `OPTIMUS_BANK` or `kb init --bank <dir>`); a project takes part when it has a `.kb.json` with `project_id` and `domain`; the MCP tools are `kb_brief`, `kb_find`, `kb_write`, `kb_compare`, `kb_link` and `recall`; the full design is in `docs/DESIGN.md`.
 
 ## Privacy
 
-Offloaded outputs, snapshots and drafts stay on your machine under `~/.optimus/`. Recognised secret formats (AWS, GitHub, OpenAI, Anthropic, Slack and Stripe keys, JWTs, PEM private keys, Bearer headers, `password=` and `token=` style values) are redacted before anything is written to a blob, snapshot, draft or the bank. It is pattern-based, so review drafts before `kb write`. Nothing leaves your machine except the bank repository you choose to push.
+Offloaded outputs, the history index, notes and drafts stay on your machine under `~/.optimus/`. Recognised secret formats (AWS, GitHub, OpenAI, Anthropic, Slack and Stripe keys, JWTs, PEM private keys, Bearer headers, values of names that contain `password`, `secret`, `token` or `key` words, passwords inside URLs) are redacted before anything is written to a blob, the history index, a draft or the bank. A session's own notes file is not redacted. It is pattern-based, so review drafts before `kb write`. Nothing leaves your machine except the bank repository you choose to push.
 
 ## Develop
 

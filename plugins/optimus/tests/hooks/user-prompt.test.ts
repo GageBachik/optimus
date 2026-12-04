@@ -4,6 +4,7 @@ import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 process.env.OPTIMUS_HOME = mkdtempSync(path.join(tmpdir(), 'pm-')); process.env.OPTIMUS_BANK = mkdtempSync(path.join(tmpdir(), 'bank-'));
+process.env.OPTIMUS_TIER = 'scaffold'; // v1.8: these assert the v1.7 briefs, which the scaffold tier keeps; the frontier tier's are in user-prompt-precision.test.ts
 const { openDb, upsertNote } = await import('../../src/kb/db.js');
 const { installTemplate, conceptNoteId } = await import('../../src/kb/templates.js');
 const { loadTemplate } = await import('../../src/kb/templates-yaml.js');

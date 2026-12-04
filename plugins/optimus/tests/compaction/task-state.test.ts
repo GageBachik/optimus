@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync, appendFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, appendFileSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 process.env.OPTIMUS_HOME = mkdtempSync(path.join(tmpdir(), 'pm-'));
 const { readTranscript } = await import('../../src/lib/transcript.js');
 const { extractTaskState, renderTaskState } = await import('../../src/compaction/task-state.js');
-const { preCompact } = await import('../../src/hooks/pre-compact.js');
+const { preCompact, PRECOMPACT_STDOUT_CAP } = await import('../../src/hooks/pre-compact.js');
 const { loadState } = await import('../../src/lib/session-state.js');
 const fx = 'tests/fixtures/transcript-small.jsonl';
 test('task-state extracts the record; bare small integers are not exact values', () => {
@@ -35,24 +35,60 @@ test('harness user entries (skill body, task-notification, compact summary, comm
   const cmd = extractTaskState([u('<command-name>/fix</command-name>\n<command-args>the flaky test</command-args>')] as any, []);
   assert.equal(cmd.goalLatest, 'the flaky test');
 });
-test('two PreCompact calls snapshot the delta (review focus 4); subagent PreCompact is ignored', async () => {
+const sessionFile = (id: string, f: string) => path.join(process.env.OPTIMUS_HOME!, 'sessions', id, 'main', f);
+test('v1.8: PreCompact writes the task-state record for the main agent, no snapshot blob, and returns plain text for the summariser', async () => {
   const tp = path.join(process.env.OPTIMUS_HOME!, 't.jsonl'); writeFileSync(tp, readFileSync(fx, 'utf8'));
-  await preCompact({ session_id: 'pc1', transcript_path: tp, cwd: '/tmp', hook_event_name: 'PreCompact', trigger: 'auto' });
-  appendFileSync(tp, '{"type":"user","timestamp":"2026-10-16T10:02:00Z","message":{"role":"user","content":[{"type":"text","text":"next"}]}}\n');
+  const r = await preCompact({ session_id: 'pc1', transcript_path: tp, cwd: '/tmp', hook_event_name: 'PreCompact', trigger: 'auto' });
+  assert.ok(existsSync(sessionFile('pc1', 'task-state.json'))); assert.ok(existsSync(sessionFile('pc1', 'task-state.md')));
+  const s = loadState('pc1'); assert.equal(s.snapshots.length, 0); assert.equal(s.lastSnapshotOffset, 0);
+  assert.ok(!existsSync(path.join(process.env.OPTIMUS_HOME!, 'blobs')) || readdirSync(path.join(process.env.OPTIMUS_HOME!, 'blobs')).length === 0, 'the transcript is not copied into blobs/');
+  // No `--session <id>`: a session continued under a new id keeps its copied history under the old one (review 2026-12-03).
+  assert.match(r.rawStdout, /searchable as written \(secret-shaped values redacted\), with `[^`]+ log search "<words>"` and `log read <ref>`/); assert.ok(!r.rawStdout.includes('--session')); assert.ok(!r.rawStdout.includes('verbatim')); assert.ok(r.rawStdout.length <= PRECOMPACT_STDOUT_CAP);
+  assert.ok(!r.rawStdout.includes('notes file'), 'no notes file, no notes paragraph');
+  // The record is rebuilt from the whole transcript on every call.
+  appendFileSync(tp, '{"type":"user","timestamp":"2026-10-16T10:02:00Z","message":{"role":"user","content":[{"type":"text","text":"next thing"}]}}\n');
   await preCompact({ session_id: 'pc1', transcript_path: tp, cwd: '/tmp', hook_event_name: 'PreCompact', trigger: 'manual' });
-  const s = loadState('pc1'); assert.equal(s.snapshots.length, 2); assert.equal(s.snapshots[1].from, s.snapshots[0].to); assert.ok(s.snapshots[1].to > s.snapshots[1].from);
-  assert.ok(existsSync(path.join(process.env.OPTIMUS_HOME!, 'sessions', 'pc1', 'main', 'task-state.json')));
-  await preCompact({ session_id: 'pc1', transcript_path: tp, cwd: '/tmp', hook_event_name: 'PreCompact', trigger: 'auto', agent_id: 'sub1' });
-  assert.equal(loadState('pc1').snapshots.length, 2);
+  assert.equal(JSON.parse(readFileSync(sessionFile('pc1', 'task-state.json'), 'utf8')).goalLatest, 'next thing');
 });
-test('secrets in the transcript are redacted in the snapshot blob and the task-state files (DESIGN §1 rule 10)', async () => {
+test('v1.8: an agent\'s PreCompact gets the summariser note and writes nothing', async () => {
+  const tp = path.join(process.env.OPTIMUS_HOME!, 't.jsonl');
+  const r = await preCompact({ session_id: 'pcA', transcript_path: tp, cwd: '/tmp', hook_event_name: 'PreCompact', trigger: 'auto', agent_id: 'sub1' });
+  assert.match(r.rawStdout, /log search "<words>"`/); assert.ok(!existsSync(sessionFile('pcA', 'task-state.json')));
+  // An agent never gets the main session's notes.
+  const { paths } = await import('../../src/lib/paths.js');
+  writeFileSync(paths.notesFile(paths.projectKey('/tmp'), 'pcA'), 'MAIN-ONLY-NOTE');
+  const r2 = await preCompact({ session_id: 'pcA', transcript_path: tp, cwd: '/tmp', agent_id: 'sub1' });
+  assert.ok(!r2.rawStdout.includes('MAIN-ONLY-NOTE'));
+});
+test('v1.8: the notes file rides in the PreCompact text for the main agent, cut to fit 1,500 chars with a visible marker', async () => {
+  const { paths } = await import('../../src/lib/paths.js');
+  const tp = path.join(process.env.OPTIMUS_HOME!, 't.jsonl'), notes = paths.notesFile(paths.projectKey('/tmp'), 'pcN');
+  writeFileSync(notes, 'Plan: bisect the flaky test.\nDead end: the cache theory (ruled out at 14:02).\n');
+  const r = await preCompact({ session_id: 'pcN', transcript_path: tp, cwd: '/tmp' });
+  assert.ok(r.rawStdout.includes('Dead end: the cache theory (ruled out at 14:02).')); assert.ok(r.rawStdout.includes(paths.display(notes)));
+  assert.ok(r.rawStdout.includes('its first 6,000 characters are returned to the session verbatim after this compaction'), 'the restore brief caps the notes; the summariser is told what actually returns'); assert.ok(r.rawStdout.length <= PRECOMPACT_STDOUT_CAP);
+  writeFileSync(notes, 'HEAD-OF-NOTES ' + 'x'.repeat(5000) + ' TAIL-OF-NOTES');
+  const big = (await preCompact({ session_id: 'pcN', transcript_path: tp, cwd: '/tmp' })).rawStdout;
+  assert.ok(big.length <= PRECOMPACT_STDOUT_CAP, String(big.length)); assert.ok(big.includes('HEAD-OF-NOTES')); assert.ok(!big.includes('TAIL-OF-NOTES')); assert.match(big, /\[cut here: 5,028 chars in the file\]$/);
+  writeFileSync(notes, '  \n'); // a blank file is no notes
+  assert.ok(!(await preCompact({ session_id: 'pcN', transcript_path: tp, cwd: '/tmp' })).rawStdout.includes('notes file'));
+});
+test('v1.8: a missing transcript costs the record, not the summariser note; nothing throws (compaction is never blocked)', async () => {
+  const r = await preCompact({ session_id: 'pcM', transcript_path: path.join(process.env.OPTIMUS_HOME!, 'nope.jsonl'), cwd: '/tmp' });
+  assert.match(r.rawStdout, /log search "<words>"`/); assert.ok(!existsSync(sessionFile('pcM', 'task-state.json')));
+  assert.match(readFileSync(path.join(process.env.OPTIMUS_HOME!, 'logs', 'hooks.log'), 'utf8'), /pre-compact task state failed.*ENOENT/);
+  assert.ok(!('decision' in r));
+});
+test('the PreCompact text carries no instruction beyond stating facts, on any input', async () => {
+  const { compactInstructions } = await import('../../src/hooks/pre-compact.js');
+  for (const t of [compactInstructions('s1', null), compactInstructions('s1', { path: 'C:/n.md', text: 'a note' })]) assert.doesNotMatch(t, /\b(must|always|never|do not|don't|make sure|ensure|keep|preserve|include)\b/i);
+});
+test('secrets in the transcript are redacted in the task-state files (DESIGN §1 rule 10)', async () => {
   const secret = 'AKIA' + 'ABCDEFGHIJKLMNOP';
   const tp = path.join(process.env.OPTIMUS_HOME!, 's.jsonl');
   writeFileSync(tp, JSON.stringify({ type: 'user', timestamp: '2026-10-16T11:00:00Z', message: { role: 'user', content: [{ type: 'text', text: `deploy with "${secret}" and never log it` }] } }) + '\n');
   await preCompact({ session_id: 'pc2', transcript_path: tp, cwd: '/tmp', hook_event_name: 'PreCompact', trigger: 'auto' });
-  const { readBlob } = await import('../../src/offload/blobs.js');
-  const dir = path.join(process.env.OPTIMUS_HOME!, 'sessions', 'pc2', 'main');
-  for (const text of [readBlob(loadState('pc2').snapshots[0].id).text, readFileSync(path.join(dir, 'task-state.md'), 'utf8'), readFileSync(path.join(dir, 'task-state.json'), 'utf8')]) {
+  for (const text of [readFileSync(sessionFile('pc2', 'task-state.md'), 'utf8'), readFileSync(sessionFile('pc2', 'task-state.json'), 'utf8')]) {
     assert.ok(!text.includes(secret)); assert.ok(text.includes('[REDACTED:aws]'));
   }
 });

@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, mkdirSync, existsSync, readFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 process.env.OPTIMUS_HOME = mkdtempSync(path.join(tmpdir(), 'pm-'));
+process.env.OPTIMUS_TIER = 'scaffold'; // this file asserts the v1.7 strings and the blocking Stop; the frontier tier has its own test files
 const { sessionStart } = await import('../../src/hooks/session-start.js');
 test('resume/fork/subagent → nothing; compact → restore brief from task-state.json; startup → short card', async () => {
   assert.equal(await sessionStart({ session_id: 'x', source: 'resume', cwd: '/w/proj' }), undefined);
@@ -22,19 +23,15 @@ test('startup in a project with a last-session record shows where it left off, w
   const s: any = await sessionStart({ session_id: 'z', source: 'startup', cwd: '/w/proj2' });
   const t = s.hookSpecificOutput.additionalContext; assert.ok(t.includes('Last session in this project')); assert.ok(t.includes('2026-10-16')); assert.ok(t.includes('run the live test')); assert.ok(t.includes('offload.ts')); assert.ok(t.length <= 9000);
 });
-test('postCompact writes audit.json for the main agent only; the compact brief then re-injects the omissions (DESIGN §3.5)', async () => {
-  const { postCompact } = await import('../../src/hooks/post-compact.js');
-  const auditPath = path.join(process.env.OPTIMUS_HOME!, 'sessions', 'x', 'main', 'audit.json');
-  assert.equal(await postCompact({ session_id: 'x', cwd: '/w/proj', compact_summary: 'We decided to build it.', agent_id: 'a2' }), undefined);
-  assert.ok(!existsSync(auditPath));
-  assert.equal(await postCompact({ session_id: 'x', cwd: '/w/proj', compact_summary: 'We decided to build it.' }), undefined);
-  assert.deepEqual(JSON.parse(readFileSync(auditPath, 'utf8')).missing, ['ship']);
+test('v1.8: a stale audit.json from an older version is never read; the scaffold restore brief is the v1.7 one without the audit section', async () => {
+  const dir = path.join(process.env.OPTIMUS_HOME!, 'sessions', 'x', 'main');
+  writeFileSync(path.join(dir, 'audit.json'), JSON.stringify({ missing: ['ship'], present: [] }));
   const c: any = await sessionStart({ session_id: 'x', source: 'compact', cwd: '/w/proj' });
-  const t = c.hookSpecificOutput.additionalContext; assert.ok(t.includes('## Omitted by compaction')); assert.ok(t.indexOf('## Open items') < t.indexOf('## Omitted by compaction'));
-  // A second compaction whose PostCompact never writes (or runs after SessionStart) must not reuse the old audit.
-  const { preCompact } = await import('../../src/hooks/pre-compact.js');
-  await preCompact({ session_id: 'x', cwd: '/w/proj', transcript_path: path.join(import.meta.dirname, '..', 'fixtures', 'transcript-small.jsonl') });
-  assert.ok(!existsSync(auditPath));
-  const c2: any = await sessionStart({ session_id: 'x', source: 'compact', cwd: '/w/proj' });
-  assert.ok(!c2.hookSpecificOutput.additionalContext.includes('## Omitted by compaction'));
+  const t = c.hookSpecificOutput.additionalContext as string;
+  assert.ok(!t.includes('Omitted by compaction')); assert.ok(t.includes('## Open items\n- ship')); assert.ok(t.includes('KEEP VERBATIM'), 'scaffold keeps the checklist');
+  assert.ok(!t.includes('## Your notes'), 'no notes file, no notes section');
+});
+test('scaffold compact with no task-state record and no transcript: the v1.7 line', async () => {
+  const c: any = await sessionStart({ session_id: 'none', source: 'compact', cwd: '/w/proj' });
+  assert.equal(c.hookSpecificOutput.additionalContext, 'Context was compacted. No task-state record was found for this session.');
 });

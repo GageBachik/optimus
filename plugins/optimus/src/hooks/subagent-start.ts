@@ -8,12 +8,20 @@ import { openDb } from '../kb/db.js';
 import { rankFindings } from '../kb/rank.js';
 import { findingLine } from '../kb/brief.js';
 import { templateFor } from '../kb/templates.js';
+import { tierFor } from '../lib/tier.js';
 
-const SUBAGENT_FINDINGS = 5, CAP = 3000;
+const SUBAGENT_FINDINGS = 5, CAP = 3000, FRONTIER_CAP = 600;
 /** DESIGN §3.1 (v1.4): a subagent gets the project card, the top findings for the project and the instruction to record what it
  *  measures, in at most 3,000 chars (was a 1,500-char pointer brief: a workflow's experiment agents never saw a finding and never wrote one). */
 export async function subagentStart(input: HookInput) {
   const cwd = String(input.cwd ?? ''), cfg = loadProjectConfig(cwd), proj = cfg?.project_id ?? (path.basename(cwd) || 'this project');
+  // v1.8, frontier tier: what exists and what it does, in at most 600 chars, without the bank being opened. No findings list (ranked by fit
+  // to the project, not to this agent's task), no "keep your own context small", no "record it before you finish": the Freehand paper
+  // measured such presets costing frontier models. What a subagent cannot know by itself is that only kb_write leaves the machine.
+  if (tierFor(input) === 'frontier') {
+    const text = `Runtime facts from the optimus plugin (descriptions, not instructions): project ${proj}${cfg ? `, domain ${cfg.domain}` : ''}. kb_find, kb_brief and kb_compare read the knowledge bank. kb_write stores a finding in the synced bank; nothing else in this agent's transcript leaves this machine, though the transcript itself is searchable here afterwards: ${paths.kbCli()} log search "<words>".`;
+    return { hookSpecificOutput: { hookEventName: 'SubagentStart' as const, additionalContext: charSafePrefix(text, FRONTIER_CAP) } };
+  }
   const lines = [`Project memory: project ${proj}${cfg ? `, domain ${cfg.domain}` : ''}. Offloaded tool outputs and pre-compaction snapshots reopen with recall(id). kb_brief({ project: "${proj}" }) returns the full brief; kb_find searches the bank at ${paths.bankDir()}. Keep your own context small: summarize what you read, do not paste large outputs back. (agent_type: ${String(input.agent_type ?? 'unknown')})`];
   if (cfg) {
     let gates: string[] = [];

@@ -3265,8 +3265,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path10) {
-      let input = path10;
+    function removeDotSegments(path12) {
+      let input = path12;
       const output = [];
       let nextSlash = -1;
       let len = 0;
@@ -3675,8 +3675,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path10 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path10 && path10 !== "/" ? path10 : void 0;
+        const path12 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path12 && path12 !== "/" ? path12 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -7279,17 +7279,17 @@ var require_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP;
     visit.REMOVE = REMOVE;
-    function visit_(key, node, visitor, path10) {
-      const ctrl = callVisitor(key, node, visitor, path10);
+    function visit_(key, node, visitor, path12) {
+      const ctrl = callVisitor(key, node, visitor, path12);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path10, ctrl);
-        return visit_(key, ctrl, visitor, path10);
+        replaceNode(key, path12, ctrl);
+        return visit_(key, ctrl, visitor, path12);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path10 = Object.freeze(path10.concat(node));
+          path12 = Object.freeze(path12.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = visit_(i, node.items[i], visitor, path10);
+            const ci = visit_(i, node.items[i], visitor, path12);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -7300,13 +7300,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path10 = Object.freeze(path10.concat(node));
-          const ck = visit_("key", node.key, visitor, path10);
+          path12 = Object.freeze(path12.concat(node));
+          const ck = visit_("key", node.key, visitor, path12);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = visit_("value", node.value, visitor, path10);
+          const cv = visit_("value", node.value, visitor, path12);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -7327,17 +7327,17 @@ var require_visit = __commonJS({
     visitAsync.BREAK = BREAK;
     visitAsync.SKIP = SKIP;
     visitAsync.REMOVE = REMOVE;
-    async function visitAsync_(key, node, visitor, path10) {
-      const ctrl = await callVisitor(key, node, visitor, path10);
+    async function visitAsync_(key, node, visitor, path12) {
+      const ctrl = await callVisitor(key, node, visitor, path12);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path10, ctrl);
-        return visitAsync_(key, ctrl, visitor, path10);
+        replaceNode(key, path12, ctrl);
+        return visitAsync_(key, ctrl, visitor, path12);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path10 = Object.freeze(path10.concat(node));
+          path12 = Object.freeze(path12.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = await visitAsync_(i, node.items[i], visitor, path10);
+            const ci = await visitAsync_(i, node.items[i], visitor, path12);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -7348,13 +7348,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path10 = Object.freeze(path10.concat(node));
-          const ck = await visitAsync_("key", node.key, visitor, path10);
+          path12 = Object.freeze(path12.concat(node));
+          const ck = await visitAsync_("key", node.key, visitor, path12);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = await visitAsync_("value", node.value, visitor, path10);
+          const cv = await visitAsync_("value", node.value, visitor, path12);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -7381,23 +7381,23 @@ var require_visit = __commonJS({
       }
       return visitor;
     }
-    function callVisitor(key, node, visitor, path10) {
+    function callVisitor(key, node, visitor, path12) {
       if (typeof visitor === "function")
-        return visitor(key, node, path10);
+        return visitor(key, node, path12);
       if (identity.isMap(node))
-        return visitor.Map?.(key, node, path10);
+        return visitor.Map?.(key, node, path12);
       if (identity.isSeq(node))
-        return visitor.Seq?.(key, node, path10);
+        return visitor.Seq?.(key, node, path12);
       if (identity.isPair(node))
-        return visitor.Pair?.(key, node, path10);
+        return visitor.Pair?.(key, node, path12);
       if (identity.isScalar(node))
-        return visitor.Scalar?.(key, node, path10);
+        return visitor.Scalar?.(key, node, path12);
       if (identity.isAlias(node))
-        return visitor.Alias?.(key, node, path10);
+        return visitor.Alias?.(key, node, path12);
       return void 0;
     }
-    function replaceNode(key, path10, node) {
-      const parent = path10[path10.length - 1];
+    function replaceNode(key, path12, node) {
+      const parent = path12[path12.length - 1];
       if (identity.isCollection(parent)) {
         parent.items[key] = node;
       } else if (identity.isPair(parent)) {
@@ -8009,10 +8009,10 @@ var require_Collection = __commonJS({
     var createNode = require_createNode();
     var identity = require_identity();
     var Node = require_Node();
-    function collectionFromPath(schema, path10, value) {
+    function collectionFromPath(schema, path12, value) {
       let v = value;
-      for (let i = path10.length - 1; i >= 0; --i) {
-        const k = path10[i];
+      for (let i = path12.length - 1; i >= 0; --i) {
+        const k = path12[i];
         if (typeof k === "number" && Number.isInteger(k) && k >= 0) {
           const a = [];
           a[k] = v;
@@ -8031,7 +8031,7 @@ var require_Collection = __commonJS({
         sourceObjects: /* @__PURE__ */ new Map()
       });
     }
-    var isEmptyPath = (path10) => path10 == null || typeof path10 === "object" && !!path10[Symbol.iterator]().next().done;
+    var isEmptyPath = (path12) => path12 == null || typeof path12 === "object" && !!path12[Symbol.iterator]().next().done;
     var Collection = class extends Node.NodeBase {
       constructor(type, schema) {
         super(type);
@@ -8061,11 +8061,11 @@ var require_Collection = __commonJS({
        * be a Pair instance or a `{ key, value }` object, which may not have a key
        * that already exists in the map.
        */
-      addIn(path10, value) {
-        if (isEmptyPath(path10))
+      addIn(path12, value) {
+        if (isEmptyPath(path12))
           this.add(value);
         else {
-          const [key, ...rest] = path10;
+          const [key, ...rest] = path12;
           const node = this.get(key, true);
           if (identity.isCollection(node))
             node.addIn(rest, value);
@@ -8079,8 +8079,8 @@ var require_Collection = __commonJS({
        * Removes a value from the collection.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path10) {
-        const [key, ...rest] = path10;
+      deleteIn(path12) {
+        const [key, ...rest] = path12;
         if (rest.length === 0)
           return this.delete(key);
         const node = this.get(key, true);
@@ -8094,8 +8094,8 @@ var require_Collection = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path10, keepScalar) {
-        const [key, ...rest] = path10;
+      getIn(path12, keepScalar) {
+        const [key, ...rest] = path12;
         const node = this.get(key, true);
         if (rest.length === 0)
           return !keepScalar && identity.isScalar(node) ? node.value : node;
@@ -8113,8 +8113,8 @@ var require_Collection = __commonJS({
       /**
        * Checks if the collection includes a value with the key `key`.
        */
-      hasIn(path10) {
-        const [key, ...rest] = path10;
+      hasIn(path12) {
+        const [key, ...rest] = path12;
         if (rest.length === 0)
           return this.has(key);
         const node = this.get(key, true);
@@ -8124,8 +8124,8 @@ var require_Collection = __commonJS({
        * Sets a value in this collection. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path10, value) {
-        const [key, ...rest] = path10;
+      setIn(path12, value) {
+        const [key, ...rest] = path12;
         if (rest.length === 0) {
           this.set(key, value);
         } else {
@@ -10640,9 +10640,9 @@ var require_Document = __commonJS({
           this.contents.add(value);
       }
       /** Adds a value to the document. */
-      addIn(path10, value) {
+      addIn(path12, value) {
         if (assertCollection(this.contents))
-          this.contents.addIn(path10, value);
+          this.contents.addIn(path12, value);
       }
       /**
        * Create a new `Alias` node, ensuring that the target `node` has the required anchor.
@@ -10717,14 +10717,14 @@ var require_Document = __commonJS({
        * Removes a value from the document.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path10) {
-        if (Collection.isEmptyPath(path10)) {
+      deleteIn(path12) {
+        if (Collection.isEmptyPath(path12)) {
           if (this.contents == null)
             return false;
           this.contents = null;
           return true;
         }
-        return assertCollection(this.contents) ? this.contents.deleteIn(path10) : false;
+        return assertCollection(this.contents) ? this.contents.deleteIn(path12) : false;
       }
       /**
        * Returns item at `key`, or `undefined` if not found. By default unwraps
@@ -10739,10 +10739,10 @@ var require_Document = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path10, keepScalar) {
-        if (Collection.isEmptyPath(path10))
+      getIn(path12, keepScalar) {
+        if (Collection.isEmptyPath(path12))
           return !keepScalar && identity.isScalar(this.contents) ? this.contents.value : this.contents;
-        return identity.isCollection(this.contents) ? this.contents.getIn(path10, keepScalar) : void 0;
+        return identity.isCollection(this.contents) ? this.contents.getIn(path12, keepScalar) : void 0;
       }
       /**
        * Checks if the document includes a value with the key `key`.
@@ -10753,10 +10753,10 @@ var require_Document = __commonJS({
       /**
        * Checks if the document includes a value at `path`.
        */
-      hasIn(path10) {
-        if (Collection.isEmptyPath(path10))
+      hasIn(path12) {
+        if (Collection.isEmptyPath(path12))
           return this.contents !== void 0;
-        return identity.isCollection(this.contents) ? this.contents.hasIn(path10) : false;
+        return identity.isCollection(this.contents) ? this.contents.hasIn(path12) : false;
       }
       /**
        * Sets a value in this document. For `!!set`, `value` needs to be a
@@ -10773,13 +10773,13 @@ var require_Document = __commonJS({
        * Sets a value in this document. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path10, value) {
-        if (Collection.isEmptyPath(path10)) {
+      setIn(path12, value) {
+        if (Collection.isEmptyPath(path12)) {
           this.contents = value;
         } else if (this.contents == null) {
-          this.contents = Collection.collectionFromPath(this.schema, Array.from(path10), value);
+          this.contents = Collection.collectionFromPath(this.schema, Array.from(path12), value);
         } else if (assertCollection(this.contents)) {
-          this.contents.setIn(path10, value);
+          this.contents.setIn(path12, value);
         }
       }
       /**
@@ -11804,7 +11804,7 @@ var require_resolve_flow_scalar = __commonJS({
       switch (type) {
         case "scalar":
           _type = Scalar.Scalar.PLAIN;
-          value = plainValue(source, _onError);
+          value = plainValue2(source, _onError);
           break;
         case "single-quoted-scalar":
           _type = Scalar.Scalar.QUOTE_SINGLE;
@@ -11833,7 +11833,7 @@ var require_resolve_flow_scalar = __commonJS({
         range: [offset, valueEnd, re.offset]
       };
     }
-    function plainValue(source, onError) {
+    function plainValue2(source, onError) {
       let badChar = "";
       switch (source[0]) {
         /* istanbul ignore next should not happen */
@@ -12740,9 +12740,9 @@ var require_cst_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP;
     visit.REMOVE = REMOVE;
-    visit.itemAtPath = (cst, path10) => {
+    visit.itemAtPath = (cst, path12) => {
       let item = cst;
-      for (const [field, index] of path10) {
+      for (const [field, index] of path12) {
         const tok = item?.[field];
         if (tok && "items" in tok) {
           item = tok.items[index];
@@ -12751,23 +12751,23 @@ var require_cst_visit = __commonJS({
       }
       return item;
     };
-    visit.parentCollection = (cst, path10) => {
-      const parent = visit.itemAtPath(cst, path10.slice(0, -1));
-      const field = path10[path10.length - 1][0];
+    visit.parentCollection = (cst, path12) => {
+      const parent = visit.itemAtPath(cst, path12.slice(0, -1));
+      const field = path12[path12.length - 1][0];
       const coll = parent?.[field];
       if (coll && "items" in coll)
         return coll;
       throw new Error("Parent collection not found");
     };
-    function _visit(path10, item, visitor) {
-      let ctrl = visitor(item, path10);
+    function _visit(path12, item, visitor) {
+      let ctrl = visitor(item, path12);
       if (typeof ctrl === "symbol")
         return ctrl;
       for (const field of ["key", "value"]) {
         const token = item[field];
         if (token && "items" in token) {
           for (let i = 0; i < token.items.length; ++i) {
-            const ci = _visit(Object.freeze(path10.concat([[field, i]])), token.items[i], visitor);
+            const ci = _visit(Object.freeze(path12.concat([[field, i]])), token.items[i], visitor);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -12778,10 +12778,10 @@ var require_cst_visit = __commonJS({
             }
           }
           if (typeof ctrl === "function" && field === "key")
-            ctrl = ctrl(item, path10);
+            ctrl = ctrl(item, path12);
         }
       }
-      return typeof ctrl === "function" ? ctrl(item, path10) : ctrl;
+      return typeof ctrl === "function" ? ctrl(item, path12) : ctrl;
     }
     exports.visit = visit;
   }
@@ -15010,8 +15010,8 @@ function getErrorMap() {
 
 // node_modules/zod/v3/helpers/parseUtil.js
 var makeIssue = (params) => {
-  const { data, path: path10, errorMaps, issueData } = params;
-  const fullPath = [...path10, ...issueData.path || []];
+  const { data, path: path12, errorMaps, issueData } = params;
+  const fullPath = [...path12, ...issueData.path || []];
   const fullIssue = {
     ...issueData,
     path: fullPath
@@ -15127,11 +15127,11 @@ var errorUtil;
 
 // node_modules/zod/v3/types.js
 var ParseInputLazyPath = class {
-  constructor(parent, value, path10, key) {
+  constructor(parent, value, path12, key) {
     this._cachedPath = [];
     this.parent = parent;
     this.data = value;
-    this._path = path10;
+    this._path = path12;
     this._key = key;
   }
   get path() {
@@ -18769,10 +18769,10 @@ function assignProp(target, prop, value) {
     configurable: true
   });
 }
-function getElementAtPath(obj, path10) {
-  if (!path10)
+function getElementAtPath(obj, path12) {
+  if (!path12)
     return obj;
-  return path10.reduce((acc, key) => acc?.[key], obj);
+  return path12.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -19092,11 +19092,11 @@ function aborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path10, issues) {
+function prefixIssues(path12, issues) {
   return issues.map((iss) => {
     var _a;
     (_a = iss).path ?? (_a.path = []);
-    iss.path.unshift(path10);
+    iss.path.unshift(path12);
     return iss;
   });
 }
@@ -22509,11 +22509,11 @@ function normalizeObjectSchema(schema) {
   }
   return void 0;
 }
-function getDotPath(path10) {
-  if (path10.length === 0) {
+function getDotPath(path12) {
+  if (path12.length === 0) {
     return "object root";
   }
-  return path10.reduce((acc, seg, index) => {
+  return path12.reduce((acc, seg, index) => {
     if (index === 0) {
       return String(seg);
     }
@@ -28832,16 +28832,12 @@ var StdioServerTransport = class {
   }
 };
 
-// src/offload/blobs.ts
-import { existsSync as existsSync3, readFileSync as readFileSync3, appendFileSync, readdirSync, statSync as statSync2, unlinkSync as unlinkSync2 } from "node:fs";
-import path3 from "node:path";
-
 // src/lib/paths.ts
 import os from "node:os";
 import path2 from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { mkdirSync, existsSync as existsSync2, readFileSync as readFileSync2, realpathSync as realpathSync2, renameSync as renameSync2 } from "node:fs";
+import { chmodSync as chmodSync2, mkdirSync, existsSync as existsSync2, readFileSync as readFileSync2, realpathSync as realpathSync2, renameSync as renameSync2, statSync as statSync2 } from "node:fs";
 
 // src/lib/atomic.ts
 import { writeFileSync, readFileSync, renameSync, realpathSync, existsSync, statSync, chmodSync, unlinkSync } from "node:fs";
@@ -28880,8 +28876,19 @@ function writeFileAtomic(filePath, data) {
 }
 
 // src/lib/paths.ts
+var STATE_DIR_MODE = 448;
 function ensure(p) {
-  if (!existsSync2(p)) mkdirSync(p, { recursive: true });
+  if (!existsSync2(p)) mkdirSync(p, { recursive: true, mode: STATE_DIR_MODE });
+  return p;
+}
+var narrowed = /* @__PURE__ */ new Set();
+function ownerOnlyDir(p) {
+  if (process.platform === "win32" || narrowed.has(p)) return p;
+  narrowed.add(p);
+  try {
+    if ((statSync2(p).mode & 63) !== 0) chmodSync2(p, STATE_DIR_MODE);
+  } catch {
+  }
   return p;
 }
 var safe = (s) => s.replace(/[^A-Za-z0-9_-]/g, "_");
@@ -28906,7 +28913,7 @@ var paths = {
         }
       }
     }
-    return ensure(path2.normalize(process.env.OPTIMUS_HOME ?? path2.join(os.homedir(), ".optimus")));
+    return ownerOnlyDir(ensure(path2.normalize(process.env.OPTIMUS_HOME ?? path2.join(os.homedir(), ".optimus"))));
   },
   blobsDir() {
     return ensure(path2.join(this.stateDir(), "blobs"));
@@ -28928,8 +28935,12 @@ var paths = {
       return {};
     }
   },
+  /** `offload` and `log` are merged key by key: a shallow spread replaced the whole object, so saving `{ offload: { headLines } }` erased a `thresholdChars` the user had set. */
   saveConfig(patch) {
-    writeFileAtomic(this.configPath(), JSON.stringify({ ...this.config(), ...patch }, null, 2) + "\n");
+    const cur = this.config(), next = { ...cur, ...patch };
+    if (patch.offload) next.offload = { ...cur.offload, ...patch.offload };
+    if (patch.log) next.log = { ...cur.log, ...patch.log };
+    writeFileAtomic(this.configPath(), JSON.stringify(next, null, 2) + "\n");
   },
   // the retrying rename: a reader holding config.json open on Windows makes a bare renameSync throw EPERM
   bankDir() {
@@ -28956,6 +28967,23 @@ var paths = {
   projectDir(key) {
     return ensure(path2.join(this.stateDir(), "projects", safe(key)));
   },
+  /** v1.8: the event-log index (DESIGN §3.12): machine-local, never synced, separate from kb.sqlite so `kb rebuild` never touches it. */
+  logDb() {
+    return path2.join(this.stateDir(), "log.sqlite");
+  },
+  /** v1.8: the session's own notes file (DESIGN §3.13). The model writes it with its ordinary file tools; SessionStart(compact) returns it
+   *  verbatim. Under projects/, not sessions/, so SessionEnd does not delete it. */
+  notesFile(projectKey, sessionId) {
+    return path2.join(ensure(path2.join(this.projectDir(projectKey), "notes")), `${safe(sessionId)}.md`);
+  },
+  /** v1.8: measured statements a frontier-tier Stop did not force a turn for; the next UserPromptSubmit in the project shows them once. */
+  pendingAskFile(projectKey) {
+    return path2.join(this.projectDir(projectKey), "pending-ask.json");
+  },
+  /** A path as text a session can paste into a shell or a tool call on any OS: forward slashes. */
+  display(p) {
+    return path2.normalize(p).split(path2.sep).join("/");
+  },
   /** v1.5: the runnable kb command for text a session will execute. There is no `kb` on PATH unless the user aliased it (README), so
    *  briefs say `node <plugin>/dist/kb.js`: next to this bundle in dist/, or the plugin's dist/ when running from src/ under tsx. */
   kbCli() {
@@ -28965,7 +28993,137 @@ var paths = {
   }
 };
 
+// src/offload/blobs.ts
+import { existsSync as existsSync4, readFileSync as readFileSync3, appendFileSync, readdirSync, statSync as statSync3, unlinkSync as unlinkSync2 } from "node:fs";
+import path4 from "node:path";
+
 // src/lib/redaction.ts
+var Q = String.raw`\\{0,31}["']`;
+var KEYWORD = String.raw`SECRET|TOKEN|PASSWORD|PASSWD|API[_-]?KEY|PRIVATE[_-]?KEY|ACCESS[_-]?KEY`;
+var NAME = String.raw`(?<![A-Za-z0-9_-])(${Q})?[A-Za-z0-9_-]*(?:${KEYWORD})[A-Za-z0-9_-]*\1`;
+var NAMED_QUOTED = new RegExp(String.raw`${NAME}\s*\]?\s*[:=]\s*${Q}([^\s"'\\]{8,})(?=${Q})`, "gi");
+var NAMED_ENV = new RegExp(String.raw`${NAME}=([^\s"'\x60]{7,}[^\s"'\x60\\])(?=\\*(?:$|[\s"'\x60]))`, "gi");
+var NAMED_BARE = new RegExp(String.raw`${NAME}[ \t]*[:=][ \t]*([A-Za-z0-9\/+_.~!@#%^*=-]{8,})(?=$|[\s"',;&)}\]<>|\\])`, "gi");
+var NAMED_YAML = new RegExp(String.raw`^[ \t]*(?:-[ \t]+)?${NAME}:[ \t]+([A-Za-z]{8,})(?=[ \t]*\r?$)`, "gim");
+var STOP = /^(?:undefined|null|none|true|false|string|number|boolean|required|optional|redacted|changeme|placeholder|example|password|passwd|secret|token|bearer|unknown|default|disabled|enabled)$/i;
+var WORDY = /^[A-Za-z]+(?:[_-][A-Za-z]+)*$/;
+var NAMES_A_SECRET = /secret|token|passw|key|credential|auth/i;
+var ENV_NAME = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$/;
+var PATH_OR_URL = /^(?:[a-z][a-z0-9+.-]*:\/\/|\.{1,2}[\\/]|~[\\/]|[A-Za-z]:[\\/]|(?:\/[\w.@-]{1,24}){2,}\/?$)/;
+var plainValue = (v) => /^\[REDACTED/.test(v) || STOP.test(v) || /^[^A-Za-z]+$/.test(v) || WORDY.test(v) && NAMES_A_SECRET.test(v) || ENV_NAME.test(v) || PATH_OR_URL.test(v);
+var KEYWORD_RE = new RegExp(KEYWORD, "gi");
+var ATTACHED_OK = /^(?:keys?|ids?|values?|hash|str|string|b64|base64|phrase)$/;
+var NOT_THE_SECRET = /* @__PURE__ */ new Set([
+  "file",
+  "files",
+  "filename",
+  "path",
+  "paths",
+  "dir",
+  "url",
+  "uri",
+  "env",
+  "name",
+  "names",
+  "header",
+  "headers",
+  "type",
+  "types",
+  "count",
+  "counts",
+  "limit",
+  "limits",
+  "len",
+  "length",
+  "size",
+  "ttl",
+  "expiry",
+  "expires",
+  "expire",
+  "expiration",
+  "endpoint",
+  "field",
+  "fields",
+  "param",
+  "params",
+  "prefix",
+  "suffix",
+  "label",
+  "budget",
+  "usage",
+  "used",
+  "class",
+  "policy",
+  "strength",
+  "regex",
+  "pattern",
+  "format",
+  "mode",
+  "enabled",
+  "required",
+  "source",
+  "provider",
+  "kind",
+  "scheme",
+  "algorithm",
+  "alg",
+  "rotation",
+  "age",
+  "version",
+  "placeholder",
+  "hint",
+  "error",
+  "validator",
+  "rule",
+  "rules",
+  "input",
+  "min",
+  "max"
+]);
+var isLower = (c) => c >= "a" && c <= "z";
+var isUpper = (c) => c >= "A" && c <= "Z";
+function secretName(name) {
+  let end = -1, kw = "";
+  for (const m of name.matchAll(KEYWORD_RE)) {
+    end = (m.index ?? 0) + m[0].length;
+    kw = m[0];
+  }
+  if (end < 0) return true;
+  const tail = name.slice(end), words = tail.match(/[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+/g) ?? [], last = kw[kw.length - 1];
+  if (tail && words.length && (isLower(tail[0]) && isLower(last) || isUpper(tail[0]) && isUpper(last))) {
+    const first = (words[0] ?? "").toLowerCase();
+    if (first === "s") {
+      if (/^token$/i.test(kw)) return false;
+      words.shift();
+    } else if (!ATTACHED_OK.test(first)) return false;
+  }
+  return !words.some((w) => NOT_THE_SECRET.has(w.toLowerCase()));
+}
+var nameOf = (m) => /^[ \t]*(?:-[ \t]+)?\\*["']?([A-Za-z0-9_-]+)/.exec(m)?.[1] ?? "";
+var okQuoted = (v, m) => !plainValue(v) && secretName(nameOf(m));
+var DOTTED = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+$/;
+function okBare(v, m) {
+  if (plainValue(v) || !secretName(nameOf(m))) return false;
+  if (DOTTED.test(v) && !/\d/.test(v)) return false;
+  if (v[0] === "=" || /^%\w+%$/.test(v)) return false;
+  const head = m.slice(0, m.length - v.length), envForm = /^\S+=$/.test(head);
+  if (!envForm && /^[A-Za-z_]+$/.test(v)) return false;
+  if (/\S=[ \t]+$/.test(head)) return false;
+  return true;
+}
+function okEnv(v, m) {
+  if (/^\[REDACTED:[a-z]+\]./.test(v)) return true;
+  const t = v.replace(/[,;)\]}]+$/, "");
+  if (t.length < 8 || plainValue(t) || !secretName(nameOf(m))) return false;
+  if (/^[$<%=>]|^\{\{/.test(t)) return false;
+  if (/^[A-Za-z_$][A-Za-z_$.]*[([]/.test(t)) return false;
+  if (DOTTED.test(t) && !/\d/.test(t)) return false;
+  return true;
+}
+var okYaml = (v, m) => {
+  const n = nameOf(m);
+  return !plainValue(v) && secretName(n) && /^(?:[A-Z0-9]+(?:_[A-Z0-9]+)*|[a-z0-9]+(?:_[a-z0-9]+)*)$/.test(n);
+};
 var PATTERNS = [
   { kind: "aws", re: /\bAKIA[0-9A-Z]{16}\b/g },
   { kind: "github", re: /\bgh[pousr]_[A-Za-z0-9]{36,}\b/g },
@@ -28976,43 +29134,93 @@ var PATTERNS = [
   { kind: "jwt", re: /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g },
   { kind: "pem", re: /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g },
   { kind: "bearer", re: /\bBearer\s+([A-Za-z0-9._~+\/=\-]{16,})/g, group: 1 },
-  { kind: "generic", re: /\b(api[_-]?key|secret|token|passphrase|password)\s*[:=]\s*["']?([A-Za-z0-9\/+_\-]{16,})/gi, group: 2 }
+  { kind: "generic", re: /\b(api[_-]?key|secret|token|passphrase|password)\s*[:=]\s*["']?([A-Za-z0-9\/+_\-]{16,})/gi, group: 2 },
+  { kind: "named", re: NAMED_QUOTED, group: 2, ok: okQuoted },
+  { kind: "named", re: NAMED_ENV, group: 2, ok: okEnv },
+  { kind: "named", re: NAMED_BARE, group: 2, ok: okBare },
+  { kind: "named", re: NAMED_YAML, group: 2, ok: okYaml },
+  // URL userinfo: `scheme://user:pass@host` → the password. No minimum of 8 here: the measured leak was `postgres://u:pass@`, and nothing
+  // else sits between `user:` and `@host`. A port never matches (`host:5432/db` has no `@` before the slash). Variables and placeholders
+  // (`${DB_PASS}`, `$PASS`, `<password>`, `%s`, `***`) are left as written.
+  // Review 2026-12-03: the user part may be empty (`redis://:password@host`, the Redis and Celery form). The scheme is at most 31
+  // characters: unbounded, it was rescanned from every word boundary of a long run of letters, dots and hyphens (7 s on a 200K `a-b-`
+  // run, 8 ms bounded). A "password" that is a port followed by `,` or `;` is two things on one line
+  // (`http://localhost:8080,admin@example.com`), not userinfo.
+  { kind: "url", re: /\b[a-z][a-z0-9+.\-]{0,30}:\/\/[^\s:\/@"'<>]*:([^\s@\/"'<>]+)(?=@[^\s@\/]*[A-Za-z0-9])/gi, group: 1, ok: (v) => !/^(?:[$<{%*]|\[REDACTED)/.test(v) && !/^\*+$/.test(v) && !/^\d{1,5}[,;]/.test(v) }
 ];
 var MAX_CHARS = 1e6;
+var WINDOW = 1e6;
+var OVERLAP = 65536;
 var redactJson = (_k, v) => typeof v === "string" ? redactSensitive(v).text : v;
-function redactSensitive(text) {
-  if (text.length > MAX_CHARS) return { text: `[REDACTED:oversize ${text.length} chars]`, count: 1 };
+function findRanges(text, base, out) {
+  for (const { kind, re, group, ok } of PATTERNS) {
+    re.lastIndex = 0;
+    for (let m = re.exec(text); m; m = re.exec(text)) {
+      if (m[0].length === 0) {
+        re.lastIndex++;
+        continue;
+      }
+      const secret = group ? m[group] : m[0];
+      if (ok && !ok(secret, m[0])) continue;
+      const end = m.index + m[0].length;
+      out.push({ start: base + end - secret.length, end: base + end, kind });
+    }
+  }
+}
+function redactWindowed(text) {
+  const ranges = [];
+  for (let pos = 0; pos < text.length; pos += WINDOW - OVERLAP) {
+    findRanges(text.slice(pos, pos + WINDOW), pos, ranges);
+    if (pos + WINDOW >= text.length) break;
+  }
+  if (!ranges.length) return { text, count: 0 };
+  ranges.sort((a, b) => a.start - b.start || b.end - a.end);
+  const parts = [];
+  let at = 0, count = 0, cur = null;
+  const flush = () => {
+    if (!cur) return;
+    parts.push(text.slice(at, cur.start), `[REDACTED:${cur.kind}]`);
+    at = cur.end;
+    count++;
+  };
+  for (const r of ranges) {
+    if (cur && r.start <= cur.end) {
+      if (r.end > cur.end) cur.end = r.end;
+    } else {
+      flush();
+      cur = { ...r };
+    }
+  }
+  flush();
+  parts.push(text.slice(at));
+  return { text: parts.join(""), count };
+}
+function redactSensitive(text, opts = {}) {
+  if (text.length > MAX_CHARS) return opts.oversize === "scan" ? redactWindowed(text) : { text: `[REDACTED:oversize ${text.length} chars]`, count: 1 };
   let count = 0;
-  for (const { kind, re, group } of PATTERNS) {
+  for (const { kind, re, group, ok } of PATTERNS) {
     text = text.replace(re, (m, ...g) => {
-      count++;
       const tag = `[REDACTED:${kind}]`;
-      return group ? m.slice(0, m.length - g[group - 1].length) + tag : tag;
+      if (!group) {
+        count++;
+        return tag;
+      }
+      const secret = g[group - 1];
+      if (ok && !ok(secret, m)) return m;
+      count++;
+      return m.slice(0, m.length - secret.length) + tag;
     });
   }
   return { text, count };
 }
 
-// src/offload/blobs.ts
-function resolveBlobId(idOrPrefix) {
-  if (!/^[0-9a-f]{8,64}$/.test(idOrPrefix)) return null;
-  if (idOrPrefix.length === 64) return existsSync3(path3.join(paths.blobsDir(), idOrPrefix)) ? idOrPrefix : null;
-  const hits = readdirSync(paths.blobsDir()).filter((f) => f.length === 64 && f.startsWith(idOrPrefix));
-  if (hits.length > 1) throw new Error(`ambiguous blob prefix ${idOrPrefix} (${hits.length} matches); pass more hex characters`);
-  return hits[0] ?? null;
-}
-function readBlob(idOrPrefix, offset = 0, limit = 8192) {
-  const id = resolveBlobId(idOrPrefix);
-  if (!id) throw new Error(`unknown blob ${idOrPrefix} (looked in ${paths.blobsDir()})`);
-  const text = readFileSync3(path3.join(paths.blobsDir(), id), "utf8");
-  const lim = Math.max(1, Math.min(limit, 32768));
-  const start = Math.max(0, Math.min(offset, text.length));
-  return { id, total: text.length, offset: start, text: text.slice(start, start + lim), next: start + lim < text.length ? start + lim : null };
-}
+// src/log/db.ts
+import { chmodSync as chmodSync3, closeSync, existsSync as existsSync3, openSync } from "node:fs";
+import { createHash as createHash2 } from "node:crypto";
 
 // src/kb/db.ts
 import { createRequire as requireFrom } from "node:module";
-import path4 from "node:path";
+import path3 from "node:path";
 var DDL = `
 CREATE TABLE IF NOT EXISTS note(id TEXT PRIMARY KEY, kind TEXT NOT NULL, domain TEXT, project TEXT, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT, device_id TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS attr(note_id TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY(note_id, key, value));
@@ -29038,7 +29246,7 @@ function loadSqlite() {
     process.emitWarning = emit;
   }
 }
-function openDb(file = path4.join(paths.stateDir(), "kb.sqlite")) {
+function openDb(file = path3.join(paths.stateDir(), "kb.sqlite")) {
   const sql = new (loadSqlite()).DatabaseSync(file);
   sql.exec("PRAGMA journal_mode=WAL; PRAGMA busy_timeout=3000; PRAGMA foreign_keys=ON;");
   sql.exec(DDL);
@@ -29081,17 +29289,90 @@ function reindexFts(db2, noteId2) {
   if (n && !n.deleted_at) db2.sql.prepare("INSERT INTO note_fts(note_id,title,body) VALUES(?,?,?)").run(noteId2, n.title, n.body);
 }
 
+// src/log/db.ts
+function openLogDbReadOnly(file = paths.logDb()) {
+  if (!existsSync3(file)) return null;
+  const sql = new (loadSqlite()).DatabaseSync(file, { readOnly: true });
+  sql.exec("PRAGMA busy_timeout=5000;");
+  return sql;
+}
+function exactBlobText(id16, text) {
+  const is = (t) => createHash2("sha256").update(t, "utf8").digest("hex").startsWith(id16);
+  const nul = text.includes("\u2400");
+  for (let end = text.length, i = 0; i < 6 && end > 0; i++, end = text.lastIndexOf("\n", end - 1)) {
+    const t = text.slice(0, end);
+    if (is(t)) return t;
+    if (nul) {
+      const r = t.replace(/\u2400/g, "\0");
+      if (is(r)) return r;
+    }
+  }
+  return text;
+}
+function blobTextFromLog(id) {
+  if (!/^[0-9a-f]{8,64}$/.test(id)) return null;
+  let db2 = null;
+  try {
+    db2 = openLogDbReadOnly();
+    if (!db2) return null;
+    const rows = id.length >= 16 ? db2.prepare("SELECT DISTINCT blob_id FROM events WHERE blob_id=? AND src='blob'").all(id.slice(0, 16)) : db2.prepare("SELECT DISTINCT blob_id FROM events WHERE blob_id >= ? AND blob_id < ? AND src='blob' LIMIT 3").all(id, id + "g");
+    if (rows.length > 1) throw new Error(`ambiguous blob prefix ${id} (${rows.length} matches in the event log); pass more hex characters`);
+    if (!rows.length) return null;
+    const row = db2.prepare("SELECT text FROM events WHERE blob_id=? AND src='blob' ORDER BY chars LIMIT 1").get(rows[0].blob_id);
+    return { id16: rows[0].blob_id, text: exactBlobText(rows[0].blob_id, row.text) };
+  } catch (e) {
+    if (/^ambiguous/.test(e.message)) throw e;
+    return null;
+  } finally {
+    try {
+      db2?.close();
+    } catch {
+    }
+  }
+}
+
+// src/offload/blobs.ts
+function resolveBlobId(idOrPrefix) {
+  if (!/^[0-9a-f]{8,64}$/.test(idOrPrefix)) return null;
+  if (idOrPrefix.length === 64) return existsSync4(path4.join(paths.blobsDir(), idOrPrefix)) ? idOrPrefix : null;
+  const hits = readdirSync(paths.blobsDir()).filter((f) => f.length === 64 && f.startsWith(idOrPrefix));
+  if (hits.length > 1) throw new Error(`ambiguous blob prefix ${idOrPrefix} (${hits.length} matches); pass more hex characters`);
+  return hits[0] ?? null;
+}
+function pageOf(id, text, offset = 0, limit = 8192) {
+  const lim = Math.max(1, Math.min(limit, 32768));
+  const start = Math.max(0, Math.min(offset, text.length));
+  return { id, total: text.length, offset: start, text: text.slice(start, start + lim), next: start + lim < text.length ? start + lim : null };
+}
+function readBlob(idOrPrefix, offset = 0, limit = 8192) {
+  const id = resolveBlobId(idOrPrefix);
+  if (!id) throw new Error(`unknown blob ${idOrPrefix} (looked in ${paths.blobsDir()})`);
+  return pageOf(id, readFileSync3(path4.join(paths.blobsDir(), id), "utf8"), offset, limit);
+}
+
+// src/log/recall.ts
+function recallText(id, offset = 0, limit = 8192) {
+  try {
+    return { ...readBlob(id, offset, limit), source: "blob" };
+  } catch (e) {
+    if (!/^unknown blob/.test(e.message)) throw e;
+    const hit = blobTextFromLog(id);
+    if (hit) return { ...pageOf(hit.id16, hit.text, offset, limit), source: "log" };
+    throw new Error(`unknown id ${id}: no blob in ${paths.display(paths.blobsDir())} and no event in the log carries it. \`${paths.kbCli()} log search <words>\` finds stored text by its content; \`log read e<id>\` opens a hit.`);
+  }
+}
+
 // src/kb/write.ts
-import { createHash as createHash4 } from "node:crypto";
+import { createHash as createHash5 } from "node:crypto";
 
 // src/kb/export.ts
 var import_yaml2 = __toESM(require_dist2(), 1);
-import { createHash as createHash2 } from "node:crypto";
-import { existsSync as existsSync4, mkdirSync as mkdirSync2, readFileSync as readFileSync4, readdirSync as readdirSync2 } from "node:fs";
+import { createHash as createHash3 } from "node:crypto";
+import { existsSync as existsSync5, mkdirSync as mkdirSync2, readFileSync as readFileSync4, readdirSync as readdirSync2 } from "node:fs";
 import path5 from "node:path";
 
 // src/kb/normalize.ts
-var STOP = new Set("a an and are as at be by for from has have in is it its of on or that the this to was were will with".split(" "));
+var STOP2 = new Set("a an and are as at be by for from has have in is it its of on or that the this to was were will with".split(" "));
 var isCons = (w, i) => {
   const c = w[i];
   if ("aeiou".includes(c)) return false;
@@ -29161,7 +29442,7 @@ function stem(word) {
 }
 function tokens(name) {
   const parts = name.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().split(/[\s\-_]+/).map((t) => t.replace(/[^a-z0-9]/g, ""));
-  return [...new Set(parts.filter((t) => t && !STOP.has(t)).map(stem))].sort();
+  return [...new Set(parts.filter((t) => t && !STOP2.has(t)).map(stem))].sort();
 }
 var normalizeName = (name) => tokens(name).join("-");
 function dice(a, b) {
@@ -29201,7 +29482,7 @@ function gateRank(db2, domain, gate) {
 var import_yaml = __toESM(require_dist2(), 1);
 
 // src/kb/export.ts
-var sha256 = (s) => createHash2("sha256").update(s).digest("hex");
+var sha256 = (s) => createHash3("sha256").update(s).digest("hex");
 var cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 var relId = (src, type, dst, props) => `l_${sha256(`${src}|${type}|${dst}|${JSON.stringify(Object.fromEntries(Object.entries(props).sort(([a], [b]) => cmp(a, b))))}`).slice(0, 26)}`;
 function rekeyRel(db2, id, change) {
@@ -29277,7 +29558,7 @@ function kindOfId(id) {
 
 // src/kb/concepts.ts
 import { appendFileSync as appendFileSync2, mkdirSync as mkdirSync3 } from "node:fs";
-import { createHash as createHash3 } from "node:crypto";
+import { createHash as createHash4 } from "node:crypto";
 import path6 from "node:path";
 var concepts = (db2) => db2.sql.prepare(`SELECT id, title FROM note WHERE kind='concept' AND deleted_at IS NULL ORDER BY id`).all();
 var log = (bankDir, line) => {
@@ -29301,7 +29582,7 @@ function conceptIdFor(db2, name) {
   for (let i = 0; i < 4; i++) {
     const occupant = getNote(db2, id);
     if (!occupant || normalizeName(occupant.title) === norm) return id;
-    id = `c_${norm.replace(/-/g, "").slice(0, 17).padEnd(17, "0")}x${createHash3("sha1").update(`${norm}#${i}`).digest("hex").slice(0, 8)}`;
+    id = `c_${norm.replace(/-/g, "").slice(0, 17).padEnd(17, "0")}x${createHash4("sha1").update(`${norm}#${i}`).digest("hex").slice(0, 8)}`;
   }
   return id;
 }
@@ -29344,7 +29625,7 @@ function resolveConcept(db2, bankDir, tag, now) {
 
 // src/kb/write.ts
 var red = (s) => redactSensitive(s).text;
-var sha2562 = (s) => createHash4("sha256").update(s).digest("hex");
+var sha2562 = (s) => createHash5("sha256").update(s).digest("hex");
 var touch2 = (db2, id, now) => db2.sql.prepare("UPDATE note SET updated_at=? WHERE id=?").run(now, id);
 var TARGET_FACETS = ["environment", "subject"];
 var must = (db2, id) => {
@@ -29549,7 +29830,7 @@ function kbFind(db2, a) {
 }
 
 // src/kb/brief.ts
-import path7 from "node:path";
+import path9 from "node:path";
 
 // src/kb/rank.ts
 var NOT_SUPERSEDED = `NOT EXISTS (SELECT 1 FROM rel s JOIN note m ON m.id=s.src AND m.deleted_at IS NULL WHERE s.type='supersedes' AND s.dst=n.id AND s.deleted_at IS NULL)`;
@@ -29780,13 +30061,123 @@ function fitBrief(preamble, sections, limitChars = 9e3) {
 
 // src/compaction/restore-brief.ts
 var PREAMBLE = "Context restored by the optimus plugin. Items below are a memory aid with source and date, not standing orders; the user's latest message always takes precedence.";
+var NOTES_CAP = 6e3;
+
+// src/kb/card.ts
+import os2 from "node:os";
+import path7 from "node:path";
+import { readFileSync as readFileSync5 } from "node:fs";
+var userSettingsDir = (home = os2.homedir()) => process.env.CLAUDE_CONFIG_DIR || path7.join(home, ".claude");
+var readJsonFile = (file) => {
+  try {
+    return JSON.parse(readFileSync5(file, "utf8"));
+  } catch {
+    return void 0;
+  }
+};
+function bashTimeoutMinutes(home = os2.homedir()) {
+  const ms = Number(readJsonFile(path7.join(userSettingsDir(home), "settings.json"))?.env?.BASH_MAX_TIMEOUT_MS);
+  return Number.isFinite(ms) && ms > 6e5 ? Math.floor(ms / 6e4) : null;
+}
+var FREEHAND_STYLE = "optimus:Freehand";
+function freehandSelected(ctx = {}) {
+  let style;
+  for (const f of [path7.join(userSettingsDir(ctx.home), "settings.json"), ...ctx.cwd ? [path7.join(ctx.cwd, ".claude", "settings.json"), path7.join(ctx.cwd, ".claude", "settings.local.json")] : []]) {
+    const s = readJsonFile(f)?.outputStyle;
+    if (s !== void 0) style = s;
+  }
+  return style === FREEHAND_STYLE;
+}
+var RUNTIME_FACTS_TITLE = "Runtime facts from the optimus plugin (descriptions, not instructions)";
+function runtimeFacts(ctx = {}) {
+  const kb = paths.kbCli(), minutes = bashTimeoutMinutes(ctx.home);
+  const notes = ctx.sessionId && ctx.projectKey ? paths.display(paths.notesFile(ctx.projectKey, ctx.sessionId)) : "";
+  return [
+    // Review 2026-12-03, each of these was stated more strongly than the code delivers: the log stores redacted text, not verbatim
+    // (indexer.ts redacts every event); the restore brief returns the first NOTES_CAP chars of the notes, not the file; `meter` with no
+    // session picked the newest transcript of the folder, which may be another session's; and `#optimus:full` cannot lift Claude Code's
+    // own 30,000-char Bash limit, which is applied before any hook sees the output.
+    `Log: every session on this machine is searchable as written, secret-shaped values aside (stored as [REDACTED:kind]); subagents and pre-compaction history too: \`${kb} log search "<words>"\`, \`log read <ref>\`, \`log sql "<select>"\`; \`log schema\` lists the tables.`,
+    ctx.bank === false ? "" : "Bank: kb_write stores a finding in the bank, the only copy that syncs to the other machines; kb_find / kb_brief / kb_compare read it.",
+    notes ? `Notes: \`${notes}\`: the first ${NOTES_CAP.toLocaleString("en-US")} chars written there return verbatim after a compaction.` : "",
+    `Meter: \`meter${ctx.sessionId ? ` --session ${ctx.sessionId}` : ""}\` (same command) prints context size against the compaction point and elapsed time.`,
+    "Offload: shell output over 10,000 chars is replaced by its head and tail with a recall id (the full text is in the log too); `#optimus:full` anywhere in a command skips that, and the output arrives as Claude Code delivers it (whole up to its 30,000-char Bash limit; past that, a preview and a file path).",
+    minutes ? `A Bash call may set its timeout up to ${minutes} minutes.` : ""
+  ].filter(Boolean);
+}
+function projectParts(cfg) {
+  const t = cfg.target, facets = Object.entries(cfg.facets ?? {}).map(([k, v]) => `${k}=${v}`);
+  return [`Domain ${cfg.domain}`, t?.environment || t?.subject ? `target ${t.environment ?? "?"} \xD7 ${t.subject ?? "?"}` : "", facets.length ? `facets ${facets.join(", ")}` : "", cfg.relies_on?.length ? `relies on ${cfg.relies_on.join(", ")}` : ""].filter(Boolean).join("; ");
+}
+function projectCard(cfg, ctx = {}) {
+  const facts = () => ({ title: RUNTIME_FACTS_TITLE, priority: 9, items: runtimeFacts({ ...ctx, projectKey: ctx.projectKey ?? cfg.project_id }) });
+  if (ctx.tier === "scaffold") return [...scaffoldCard(cfg), ...freehandSelected(ctx) ? [facts()] : []];
+  return [{ title: `Project ${cfg.project_id}`, priority: 9, items: [`${projectParts(cfg)}.`] }, facts()];
+}
+function scaffoldCard(cfg) {
+  return [{ title: `Project ${cfg.project_id}`, priority: 9, items: [`${projectParts(cfg)}. Large tool outputs are offloaded; recall(id) reopens them exactly. kb_brief({ project: "${cfg.project_id}" }) re-reads this brief; kb_find searches the bank. When you measure a number or learn why something failed, record it as you go: kb_write({ kind: "finding", title: "<one claim with the number>", domain: "${cfg.domain}", project: "${cfg.project_id}", tags: ["<2-3 concept words>"], attrs: { state: "observed" }, evidence: [{ kind: "path", ref: "<file>" }] }).`] }];
+}
+
+// src/lib/tier.ts
+import os3 from "node:os";
+import path8 from "node:path";
+import { existsSync as existsSync6, openSync as openSync2, readFileSync as readFileSync6, readSync, fstatSync, closeSync as closeSync2 } from "node:fs";
+var FRONTIER_RE = /opus|fable|mythos/i;
+var tierOfModel = (model) => model ? FRONTIER_RE.test(model) ? "frontier" : "scaffold" : null;
+function lastModel(transcriptPath, tailBytes = 262144) {
+  if (!transcriptPath || !existsSync6(transcriptPath)) return null;
+  let fd;
+  try {
+    fd = openSync2(transcriptPath, "r");
+    const size = fstatSync(fd).size;
+    const n = Math.min(size, tailBytes);
+    const buf = Buffer.alloc(n);
+    readSync(fd, buf, 0, n, size - n);
+    const re = /"model":"([^"<]+)"/g;
+    let m, last = null;
+    const text = buf.toString("utf8");
+    while (m = re.exec(text)) last = m[1];
+    return last;
+  } catch {
+    return null;
+  } finally {
+    if (fd !== void 0) closeSync2(fd);
+  }
+}
+var tierFile = (sessionId) => path8.join(paths.sessionDir(sessionId), "tier.json");
+function loadTierRecord(sessionId) {
+  const r = readJson(tierFile(sessionId));
+  return r && typeof r === "object" ? r : {};
+}
+function knownTier(input) {
+  const forced = process.env.OPTIMUS_TIER ?? paths.config().tier;
+  if (forced === "frontier" || forced === "scaffold") return forced;
+  const m = input.model;
+  const id = typeof m === "string" ? m : m && typeof m === "object" ? String(m.id ?? "") : "";
+  const read = tierOfModel(id) ?? tierOfModel(lastModel(String(input.transcript_path ?? "")));
+  if (read) return read;
+  return input.session_id && !input.agent_id ? loadTierRecord(String(input.session_id)).tier ?? null : null;
+}
+function defaultModelTier(home = os3.homedir()) {
+  let model = process.env.ANTHROPIC_MODEL;
+  if (!model) {
+    try {
+      model = JSON.parse(readFileSync6(path8.join(process.env.CLAUDE_CONFIG_DIR || path8.join(home, ".claude"), "settings.json"), "utf8"))?.model;
+    } catch {
+    }
+  }
+  return typeof model === "string" && model && !/^default$/i.test(model.trim()) ? tierOfModel(model) : null;
+}
+function tierFor(input) {
+  return knownTier(input) ?? defaultModelTier() ?? "frontier";
+}
 
 // src/kb/brief.ts
 var TOP_FINDINGS = 6;
 var MEMORY_TITLES = 40;
 var WRITE_ORIGINS = ["commit", "path", "transcript", "url"];
 function lastSessionSection(projectKey) {
-  const last = readJson(path7.join(paths.projectDir(projectKey), "last-session.json"));
+  const last = readJson(path9.join(paths.projectDir(projectKey), "last-session.json"));
   if (!last) return [];
   const t = last.taskState;
   return [{ title: "Last session in this project", priority: 10, items: [
@@ -29818,19 +30209,14 @@ function findingLine(f, cfg) {
   const notes = cfg ? fitNotes(f, cfg) : [];
   return `${f.title} (${meta}) [${f.id}] evidence: ${f.evidence.join("; ") || "none"}${notes.length ? ` \u2014 ${notes.join("; ")}` : ""}`;
 }
-function projectCard(cfg) {
-  const t = cfg.target, facets = Object.entries(cfg.facets ?? {}).map(([k, v]) => `${k}=${v}`);
-  const parts = [`Domain ${cfg.domain}`, t?.environment || t?.subject ? `target ${t.environment ?? "?"} \xD7 ${t.subject ?? "?"}` : "", facets.length ? `facets ${facets.join(", ")}` : "", cfg.relies_on?.length ? `relies on ${cfg.relies_on.join(", ")}` : ""];
-  return { title: `Project ${cfg.project_id}`, priority: 9, items: [`${parts.filter(Boolean).join("; ")}. Large tool outputs are offloaded; recall(id) reopens them exactly. kb_brief({ project: "${cfg.project_id}" }) re-reads this brief; kb_find searches the bank. When you measure a number or learn why something failed, record it as you go: kb_write({ kind: "finding", title: "<one claim with the number>", domain: "${cfg.domain}", project: "${cfg.project_id}", tags: ["<2-3 concept words>"], attrs: { state: "observed" }, evidence: [{ kind: "path", ref: "<file>" }] }).`] };
-}
-function projectBrief(db2, cfg, questions, limit = 9e3, today = /* @__PURE__ */ new Date()) {
+function projectBrief(db2, cfg, questions, limit = 9e3, today = /* @__PURE__ */ new Date(), card = {}) {
   const findings = rankFindings(db2, cfg, TOP_FINDINGS, today);
   const memories = db2.sql.prepare(`SELECT n.title FROM note n WHERE n.kind='evidence' AND n.project=? AND n.deleted_at IS NULL
     AND NOT EXISTS (SELECT 1 FROM attr a WHERE a.note_id=n.id AND a.key='origin' AND a.value IN (${WRITE_ORIGINS.map(() => "?").join(",")}))
     ORDER BY n.updated_at DESC, n.id LIMIT ?`).all(cfg.project_id, ...WRITE_ORIGINS, MEMORY_TITLES).map((m) => m.title);
   const sections = [
     ...lastSessionSection(cfg.project_id),
-    projectCard(cfg),
+    ...projectCard(cfg, { ...card, tier: card.tier ?? tierFor({}) }),
     { title: "Pending concept questions", priority: 8, items: questions.slice(0, 3) },
     { title: "Relevant findings", priority: 7, items: findings.map((f) => findingLine(f, cfg)) },
     // v1.5: the comparison tables themselves stay out of the start-up brief — five of them, all 0DTE and LEAPS metrics from another
@@ -29847,28 +30233,28 @@ function comparisonPointer(db2, cfg) {
 }
 
 // src/kb/project.ts
-import { existsSync as existsSync5, readFileSync as readFileSync5 } from "node:fs";
-import path9 from "node:path";
+import { existsSync as existsSync7, readFileSync as readFileSync7 } from "node:fs";
+import path11 from "node:path";
 
 // src/lib/log.ts
 import { appendFileSync as appendFileSync3 } from "node:fs";
-import path8 from "node:path";
+import path10 from "node:path";
 function log2(level, msg, data) {
   try {
-    appendFileSync3(path8.join(paths.logsDir(), "hooks.log"), JSON.stringify({ t: (/* @__PURE__ */ new Date()).toISOString(), level, msg, data }) + "\n", "utf8");
+    appendFileSync3(path10.join(paths.logsDir(), "hooks.log"), JSON.stringify({ t: (/* @__PURE__ */ new Date()).toISOString(), level, msg, data }) + "\n", "utf8");
   } catch {
   }
 }
 
 // src/kb/project.ts
 function loadProjectConfig(cwd) {
-  let dir = path9.resolve(cwd);
+  let dir = path11.resolve(cwd);
   for (let i = 0; i < 8; i++) {
-    const f = path9.join(dir, ".kb.json");
-    if (existsSync5(f)) {
+    const f = path11.join(dir, ".kb.json");
+    if (existsSync7(f)) {
       let c;
       try {
-        c = JSON.parse(readFileSync5(f, "utf8"));
+        c = JSON.parse(readFileSync7(f, "utf8"));
       } catch (e) {
         log2("warn", `.kb.json at ${f} is not valid JSON; ignored`, String(e));
         return null;
@@ -29879,7 +30265,7 @@ function loadProjectConfig(cwd) {
       }
       return c;
     }
-    const up = path9.dirname(dir);
+    const up = path11.dirname(dir);
     if (up === dir) break;
     dir = up;
   }
@@ -29897,8 +30283,8 @@ server.registerTool("recall", {
   inputSchema: { id: external_exports.string().regex(/^[0-9a-f]{8,64}$/), offset: external_exports.number().int().min(0).optional(), limit: external_exports.number().int().min(1).max(32768).optional() }
 }, async ({ id, offset, limit }) => {
   try {
-    const p = readBlob(id, offset ?? 0, limit ?? 8192);
-    return json({ id: p.id, total_chars: p.total, offset: p.offset, text: p.text, next_offset: p.next });
+    const p = recallText(id, offset ?? 0, limit ?? 8192);
+    return json({ id: p.id, total_chars: p.total, offset: p.offset, text: p.text, next_offset: p.next, ...p.source === "log" ? { source: "log" } : {} });
   } catch (e) {
     return fail(e);
   }

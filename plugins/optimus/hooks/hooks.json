@@ -80,7 +80,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "Bash|Grep|Glob|WebFetch|WebSearch|Artifact|mcp__.*",
+        "matcher": "Bash|PowerShell|Grep|Glob|WebFetch|WebSearch|Artifact|mcp__.*",
         "hooks": [
           {
             "type": "command",
@@ -107,22 +107,6 @@
               "pre-compact"
             ],
             "timeout": 30
-          }
-        ]
-      }
-    ],
-    "PostCompact": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "--disable-warning=ExperimentalWarning",
-              "${CLAUDE_PLUGIN_ROOT}/dist/hook.js",
-              "post-compact"
-            ],
-            "timeout": 15
           }
         ]
       }

@@ -4,6 +4,7 @@ import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 process.env.OPTIMUS_HOME = mkdtempSync(path.join(tmpdir(), 'pm-')); process.env.OPTIMUS_BANK = mkdtempSync(path.join(tmpdir(), 'bank-'));
+process.env.OPTIMUS_TIER = 'scaffold'; // this file asserts the v1.7 strings and the blocking Stop; the frontier tier has its own test files
 const { openDb } = await import('../../src/kb/db.js');
 const { installTemplate } = await import('../../src/kb/templates.js');
 const { loadTemplate } = await import('../../src/kb/templates-yaml.js');

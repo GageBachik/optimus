@@ -3,6 +3,8 @@ import path from 'node:path';
 import { doctor } from './doctor.js';
 import { planCleanup } from './cleanup.js';
 import { setup } from './setup.js';
+import { runLog } from '../log/cli.js';
+import { runMeter } from '../lib/meter.js';
 import { initBank, projectInit, projectMove } from './init.js';
 import { KINDS } from '../kb/ids.js';
 import { paths } from '../lib/paths.js';
@@ -28,7 +30,7 @@ const [cmd, ...args] = process.argv.slice(2);
 const has = (f: string) => args.includes(f);
 const value = (f: string) => { const i = args.indexOf(f); return i >= 0 ? args[i + 1] : undefined; };
 const home = os.homedir();
-const usage = 'usage: kb init [--bank <dir>] [--clone <url>] | kb project init --domain <d> [--id <id>] | kb project move --domain <d> [--id <project>] [--gate <old>=<new>]... | kb doctor [--baseline] [--live] | kb cleanup [--apply] | kb setup [--device <name>] [--append-claude-md] | kb export | kb rebuild | kb concepts review|accept <id>|reject <id>|split <name>|merge <a> <b> | kb transfer <id> confirm|refute | kb transfers prune [--apply] | kb retract <id> | kb set <id> <attr> <value> | kb compare <concept> | kb import serena|claude-memory|codex|all [--root <dir>] | kb sync [--quiet] [--wait]| kb map [--open] | kb write <spec.json|-> | kb domain new <name> --facets a,b,c --gates g1,g2,g3 [--keywords w1,w2] [--methods m1,m2] [--environment <e>] [--subject <s>] | kb build manifest [--project <id>] [--repo <dir>] [--shard <n>] [--out <file>] | kb build brief [--project <id>] [--role extractor|reviewer] | kb build validate <spec.json> [--keys <keys.json>] [--fix] [--out <file>] [--project <id>]\n';
+const usage = 'usage: kb init [--bank <dir>] [--clone <url>] | kb project init --domain <d> [--id <id>] | kb project move --domain <d> [--id <project>] [--gate <old>=<new>]... | kb doctor [--baseline] [--live] | kb cleanup [--apply] | kb setup [--device <name>] [--append-claude-md] [--pin] [--no-timeouts] [--style] | kb log search <words> [--here|--session <id>|--all] | kb log read <e-id|uuid> | kb log sql "<select>" | kb log sessions|schema|stats|index|prune | kb meter [--session <id>] | kb export | kb rebuild | kb concepts review|accept <id>|reject <id>|split <name>|merge <a> <b> | kb transfer <id> confirm|refute | kb transfers prune [--apply] | kb retract <id> | kb set <id> <attr> <value> | kb compare <concept> | kb import serena|claude-memory|codex|all [--root <dir>] | kb sync [--quiet] [--wait]| kb map [--open] | kb write <spec.json|-> | kb domain new <name> --facets a,b,c --gates g1,g2,g3 [--keywords w1,w2] [--methods m1,m2] [--environment <e>] [--subject <s>] | kb build manifest [--project <id>] [--repo <dir>] [--shard <n>] [--out <file>] | kb build brief [--project <id>] [--role extractor|reviewer] | kb build validate <spec.json> [--keys <keys.json>] [--fix] [--out <file>] [--project <id>]\n';
 const buildUsage = 'usage: kb build manifest [--project <id>] [--repo <dir>] [--shard <n>] [--out <file>]\n       kb build brief [--project <id>] [--role extractor|reviewer]\n       kb build validate <spec.json> [--keys <keys.json>] [--fix] [--out <file>] [--project <id>]\n';
 if (cmd === 'doctor') process.exitCode = doctor(home, { baseline: has('--baseline'), live: has('--live') });
 else if (cmd === 'sync') {
@@ -48,7 +50,11 @@ else if (cmd === 'cleanup') {
 } else if (cmd === 'setup') {
   const device = value('--device');
   if (has('--device') && !device) { process.stderr.write('--device needs a name\n'); process.exitCode = 2; }
-  else setup(home, { device, appendClaudeMd: has('--append-claude-md') });
+  else setup(home, { device, appendClaudeMd: has('--append-claude-md'), pin: has('--pin'), noTimeouts: has('--no-timeouts'), style: has('--style') });
+} else if (cmd === 'log') {
+  process.exitCode = runLog(args, { out: (t) => process.stdout.write(t), err: (t) => process.stderr.write(t) });
+} else if (cmd === 'meter') {
+  process.exitCode = runMeter(args, { out: (t) => process.stdout.write(t), err: (t) => process.stderr.write(t) });
 } else if (cmd === 'init') {
   const bank = value('--bank'), clone = value('--clone');
   if ((has('--bank') && !bank) || (has('--clone') && !clone)) { process.stderr.write('--bank and --clone need a value\n'); process.exitCode = 2; }

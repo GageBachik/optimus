@@ -2,7 +2,7 @@ import path from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
 import type { TaskState } from './task-state.js';
 import type { ProjectConfig } from '../kb/project.js';
-import { paths } from '../lib/paths.js';
+import { defaultDeviceId, paths } from '../lib/paths.js';
 import { writeFileAtomic } from '../lib/atomic.js';
 
 /** A `kb write` spec drafted from a session's value lines: one finding per distinct sentence that states a number, backed by the transcript and
@@ -27,10 +27,17 @@ const NARRATION_RE = /\b(?:I'll|I'm|I've|I'd|we'll|we're|let me|let's|pushed|com
 // duration_ms 25157.4781" was dropped and the Stop hook asked nothing. A backtick names a command; it is not narration by itself. Counts
 // (tests, files, rows…) and a metric named by its unit (duration_ms 25157) are measurements.
 export const isClaim = (line: string) => MEASURE_RE.test(line) && !NARRATION_RE.test(line);
-export function buildDrafts(cfg: ProjectConfig, ts: TaskState, transcriptPath: string, today = new Date()): DraftSpec {
+/** v1.8: where a draft's transcript evidence points. Before, it was the absolute path of the .jsonl, which syncs to machines where that path
+ *  names nothing (and names the user's home folder in the bank). `log:<device>/<session>` names the session in that device's event log
+ *  (`kb log search … --session <id>` there). The device id is db.ts deviceId() spelled out, so hook bundles need not load the database module. */
+export const transcriptRef = (sessionId: string): string => `log:${process.env.OPTIMUS_DEVICE ?? paths.config().deviceId ?? defaultDeviceId()}/${sessionId}`;
+/** The session a transcript file belongs to, from Claude Code's own layout: `<project>/<session>.jsonl` for the main agent,
+ *  `<project>/<session>/subagents/**` for its agents. Only for callers that pass no session id. */
+const sessionOfTranscript = (p: string): string => { const parts = p.split(/[\\/]/), i = parts.lastIndexOf('subagents'); return i > 0 ? parts[i - 1] : path.basename(p).replace(/\.jsonl$/, ''); };
+export function buildDrafts(cfg: ProjectConfig, ts: TaskState, transcriptPath: string, today = new Date(), sessionId?: string): DraftSpec {
   const day = today.toISOString().slice(0, 10);
   const files = ts.files.map((f) => f.path).filter((p) => existsSync(p)).slice(-3);
-  const evidence: DraftSpec['records'][number]['evidence'] = [...(transcriptPath && existsSync(transcriptPath) ? [{ kind: 'transcript' as const, ref: transcriptPath }] : []), ...files.map((ref) => ({ kind: 'path' as const, ref }))];
+  const evidence: DraftSpec['records'][number]['evidence'] = [...(transcriptPath && existsSync(transcriptPath) ? [{ kind: 'transcript' as const, ref: transcriptRef(sessionId || sessionOfTranscript(transcriptPath)) }] : []), ...files.map((ref) => ({ kind: 'path' as const, ref }))];
   const seen = new Set<string>(); const records: DraftSpec['records'] = [];
   for (const line of ts.exactValues) {
     const title = line.replace(/\*\*/g, '').replace(/[.;:,]+$/, '').trim(); if (title.length < 24 || !isClaim(title)) continue;
@@ -68,3 +75,5 @@ export const pendingDrafts = (projectKey: string): { file: string; count: number
   const file = draftsFile(projectKey), count = readDrafts(file).filter((r) => !r.written).length;
   return count ? { file, count } : undefined;
 };
+/** v1.8: the keys of the records `kb write` has recorded (the deferred ask drops a candidate that has been written since it was picked). */
+export const writtenDraftKeys = (projectKey: string): Set<string> => new Set(readDrafts(draftsFile(projectKey)).filter((r) => r.written).map((r) => norm(r.title)));

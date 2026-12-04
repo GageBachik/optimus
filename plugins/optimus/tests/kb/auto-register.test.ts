@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+process.env.OPTIMUS_TIER = 'scaffold'; // v1.8: these assert the v1.7 decision line, which the scaffold tier keeps
 process.env.OPTIMUS_HOME = mkdtempSync(path.join(tmpdir(), 'pm-')); process.env.OPTIMUS_BANK = mkdtempSync(path.join(tmpdir(), 'bank-'));
 const { autoRegister, inferDomain, settleFromPrompt, domainFromText } = await import('../../src/kb/auto-register.js');
 const { userPrompt } = await import('../../src/hooks/user-prompt.js');

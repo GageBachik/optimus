@@ -4,6 +4,7 @@ import { mkdtempSync, existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 process.env.OPTIMUS_HOME = mkdtempSync(path.join(tmpdir(), 'pm-'));
+process.env.OPTIMUS_TIER = 'scaffold'; // this file asserts the v1.7 strings and the blocking Stop; the frontier tier has its own test files
 process.env.OPTIMUS_BANK = mkdtempSync(path.join(tmpdir(), 'bank-')); // not a git repo: stop's kb sync spawn stays a no-op, and the real bank is never touched
 const { handler: sub } = await import('../../src/hooks/subagent-start.js');
 const { handler: stop } = await import('../../src/hooks/stop.js');

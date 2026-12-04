@@ -6,6 +6,8 @@ import { loadSqlite, openDb } from '../kb/db.js';
 import { loadProjectConfig } from '../kb/project.js';
 import { computeBaseline } from './baseline.js';
 import { runLiveTest, type LiveResult } from './live-test.js';
+import { AUTO_COMPACT_WINDOW } from './setup.js';
+import { AUTO_DOCUMENTED_WINDOW, WINDOW_RULES_SINCE, claudeProjectsRoot, compactPoint, describeWindow, kTokens, median, observedCompactions, resolveWindow, type Resolved } from '../lib/compact-window.js';
 export type Check = { status: 'PASS' | 'WARN' | 'FAIL' | 'INFO'; name: string; detail: string };
 const readJsonFile = (f: string): any => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 /** DESIGN §7 hard check: node:sqlite creates an FTS5 table. */
@@ -58,6 +60,61 @@ function indexChecks(): Check[] {
     ];
   } finally { db.sql.close(); }
 }
+/** DESIGN §7 (v1.8): the compaction window in force per configured model and for every other model, as Claude Code 2.1.336 resolves it
+ *  (compact-window.ts). The v1.7 check read the top-level key alone and reported PASS on 333000 while ten per-model "auto" entries
+ *  replaced it for every model in use. PASS on 400000 or "auto" (the documented 400K); WARN on a lower number and on each setting that
+ *  lowers or removes the threshold whatever the window says. Models that resolve alike share a line. */
+export function windowChecks(settings: any, env: Record<string, string | undefined> = {}): Check[] {
+  const out: Check[] = [], groups = new Map<string, { r: Resolved; who: string[] }>();
+  const models = settings?.modelSettings && typeof settings.modelSettings === 'object' && !Array.isArray(settings.modelSettings) ? Object.keys(settings.modelSettings) : [];
+  const add = (who: string, model?: string) => { const r = resolveWindow(settings, env, model), k = `${r.window}|${r.source}`; (groups.get(k) ?? groups.set(k, { r, who: [] }).get(k)!).who.push(who); };
+  for (const m of models) add(m, m); add(models.length ? 'every other model' : 'every model');
+  const from = { env: 'CLAUDE_CODE_AUTO_COMPACT_WINDOW', model: 'its modelSettings entry', top: 'top-level autoCompactWindow', default: 'no setting, Claude Code\'s default' };
+  for (const { r, who } of groups.values()) {
+    const detail = `${who.join(', ')}: ${describeWindow(r.window)} from ${from[r.source]}`;
+    if (r.window === 'auto' || r.window === AUTO_COMPACT_WINDOW) out.push({ status: 'PASS', name: 'compact-window', detail });
+    else if (r.window < AUTO_COMPACT_WINDOW) out.push({ status: 'WARN', name: 'compact-window', detail: `${detail}; below ${AUTO_COMPACT_WINDOW} (run \`kb setup\`${r.source === 'model' ? '; a per-model number that is not an older optimus value is left alone, `kb setup --pin` overwrites it' : ''})` });
+    else out.push({ status: 'INFO', name: 'compact-window', detail: `${detail}; above the ${AUTO_COMPACT_WINDOW} optimus asks for` });
+  }
+  const senv = settings?.env && typeof settings.env === 'object' ? settings.env : {}, envOf = (k: string): string | undefined => env[k] ?? (senv[k] === undefined ? undefined : String(senv[k]));
+  const on = (v: string | undefined) => v !== undefined && !/^(|0|false|no|off)$/i.test(v.trim());
+  const warn = (detail: string) => out.push({ status: 'WARN', name: 'compact-override', detail });
+  const n = out.length;
+  if (envOf('CLAUDE_CODE_AUTO_COMPACT_WINDOW') !== undefined) warn(`CLAUDE_CODE_AUTO_COMPACT_WINDOW=${envOf('CLAUDE_CODE_AUTO_COMPACT_WINDOW')} is set: it beats every autoCompactWindow in settings.json`);
+  if (on(envOf('CLAUDE_CODE_DISABLE_1M_CONTEXT'))) warn('CLAUDE_CODE_DISABLE_1M_CONTEXT is set: sessions are held at 200K and no window above that applies');
+  if (envOf('CLAUDE_AUTOCOMPACT_PCT_OVERRIDE') !== undefined) warn(`CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=${envOf('CLAUDE_AUTOCOMPACT_PCT_OVERRIDE')} is set: compaction starts at that percentage of the window, never later than the window's own point`);
+  if (settings?.autoCompactEnabled === false) warn('autoCompactEnabled is false: nothing compacts until /compact or the model\'s hard limit');
+  for (const k of ['DISABLE_AUTO_COMPACT', 'DISABLE_COMPACT']) if (on(envOf(k))) warn(`${k} is set: automatic compaction is off`);
+  if (out.length === n) out.push({ status: 'PASS', name: 'compact-override', detail: 'no environment variable or setting overrides the window' });
+  return out;
+}
+/** What the window measures to: the documented 400K for "auto" is served to the client, not read from the binary, and no compaction had
+ *  been logged under 2.1.336 when v1.8 was written. INFO only: a low median is a reason to look (`kb setup --pin`), not a failed check. */
+export function compactionObservedCheck(projectsRoot: string, opts: { budgetMs?: number; now?: number; minVersion?: string } = {}): Check {
+  const minVersion = opts.minVersion ?? WINDOW_RULES_SINCE, seen = observedCompactions(projectsRoot, { ...opts, minVersion });
+  return { status: 'INFO', name: 'compaction-observed', detail: seen.length
+    ? `median ${kTokens(median(seen))} tokens before the last ${seen.length} threshold compaction${seen.length === 1 ? '' : 's'} in main sessions under Claude Code >= ${minVersion} (range ${kTokens(Math.min(...seen))} to ${kTokens(Math.max(...seen))}; a ${kTokens(AUTO_DOCUMENTED_WINDOW)} window compacts near ${kTokens(compactPoint(AUTO_DOCUMENTED_WINDOW))})`
+    : `none yet under ${minVersion} (main sessions of the last 14 days, auto and not precomputed)` };
+}
+/** The event log (log.sqlite), read-only and without src/log: size on disk, rows, newest event. Its absence is normal before the first
+ *  `kb log index`. WARN above 20 GB: the text of every session is stored, and nothing prunes it unless `log.retainDays` or `kb log prune` does. */
+export function eventLogCheck(file = paths.logDb()): Check {
+  if (!existsSync(file)) return { status: 'INFO', name: 'event-log', detail: 'no log.sqlite yet (kb log index builds it)' };
+  const bytes = [file, `${file}-wal`].reduce((n, f) => { try { return n + statSync(f).size; } catch { return n; } }, 0), size = bytes >= 1073741824 ? `${(bytes / 1073741824).toFixed(1)} GB` : `${(bytes / 1048576).toFixed(1)} MB`;
+  let db: any;
+  try {
+    db = new (loadSqlite().DatabaseSync)(file, { readOnly: true }); db.exec('PRAGMA busy_timeout=2000');
+    const r = db.prepare('SELECT COUNT(*) AS n, MAX(ts) AS newest FROM events').get() as { n: number; newest: string | null };
+    const big = bytes > 20 * 1073741824;
+    return { status: big ? 'WARN' : 'INFO', name: 'event-log', detail: `${file} ${size}, ${r.n} events, newest ${r.newest ?? 'none'}${big ? ' (above 20 GB: kb log prune --before <date> removes old sessions)' : ''}` };
+  } catch (e: any) { return { status: 'INFO', name: 'event-log', detail: `${file} ${size}, not readable yet: ${e?.message ?? e}` }; }
+  finally { try { db?.close(); } catch {} }
+}
+/** The ceiling a Bash call's `timeout` is clamped to. Claude Code's default is ten minutes; `kb setup` writes two hours into the settings env. */
+export function bashTimeoutCheck(settings: any): Check {
+  const v = settings?.env && typeof settings.env === 'object' ? settings.env.BASH_MAX_TIMEOUT_MS : undefined;
+  return { status: 'INFO', name: 'bash-timeout', detail: v === undefined ? '600000 default (BASH_MAX_TIMEOUT_MS unset in settings.json env; kb setup sets 7200000)' : `BASH_MAX_TIMEOUT_MS ${v} in settings.json env${/^\d+$/.test(String(v)) ? ` (${Math.round(Number(v) / 60000)} minutes)` : ''}` };
+}
 const matchesAgent = (matcher: unknown) => { if (matcher === undefined || matcher === '' || matcher === '*') return true; try { return new RegExp(`^(?:${matcher})$`).test('Agent'); } catch { return matcher === 'Agent'; } };
 export function doctorChecks(home: string): Check[] {
   const out: Check[] = [];
@@ -77,7 +134,7 @@ export function doctorChecks(home: string): Check[] {
   const sessionsDir = path.join(state, 'sessions');
   out.push({ status: 'INFO', name: 'sessions', detail: `${existsSync(sessionsDir) ? readdirSync(sessionsDir).length : 0} session dirs` });
   const settings = readJsonFile(path.join(home, '.claude', 'settings.json')) ?? {};
-  out.push(settings.autoCompactWindow === 333000 ? { status: 'PASS', name: 'autoCompactWindow', detail: '333000' } : { status: 'WARN', name: 'autoCompactWindow', detail: `${settings.autoCompactWindow ?? 'unset'} (run \`kb setup\` to set 333000)` });
+  out.push(...windowChecks(settings, process.env), compactionObservedCheck(claudeProjectsRoot(home)), eventLogCheck(), bashTimeoutCheck(settings));
   const enabled: Record<string, boolean> = settings.enabledPlugins ?? {}; const installed = installedPlugins(home);
   const ours = installed.filter((p) => p.name.startsWith('optimus@'));
   const live = ours.find((p) => enabled[p.name] && existsSync(path.join(p.installPath, 'hooks', 'hooks.json')) && existsSync(path.join(p.installPath, 'dist', 'hook.js')));
@@ -98,11 +155,8 @@ function liveChecks(r: LiveResult): Check[] {
   const pf = (ok: boolean, name: string, pass: string, fail: string): Check => ({ status: ok ? 'PASS' : 'FAIL', name, detail: ok ? pass : fail });
   return [
     pf(r.postToolUseReplaced, 'live:offload', 'PostToolUse replaced the 24K-char `seq 1 5000` output with the head+tail placeholder', 'placeholder not found in the Bash tool result (see log)'),
-    pf(r.subagentBriefSeen, 'live:subagent', 'subagent echoed the pointer brief (recall(id))', 'subagent reply did not carry recall(id) (see log)'),
+    pf(r.subagentBriefSeen, 'live:subagent', 'subagent echoed the SubagentStart brief', 'subagent reply did not carry the SubagentStart brief (see log)'),
     pf(r.capTruncates, 'live:10k-cap', '12,000-char SessionStart brief: head marker seen, tail marker lost; fit-by-measure stays mandatory', 'cap behaviour differs from DESIGN §1 rule 5 (see log)'),
-    !r.auditWritten ? { status: 'FAIL', name: 'live:audit', detail: 'PostCompact did not write audit.json after the forced /compact (see log)' }
-      : r.auditBeforeRestore ? { status: 'PASS', name: 'live:audit-order', detail: 'forced /compact: PostCompact wrote audit.json before SessionStart(compact), so omissions reach the restore brief' }
-      : { status: 'INFO', name: 'live:audit-order', detail: 'forced /compact: SessionStart(compact) fired before PostCompact on this Claude Code, so the restore brief is built from task-state.json alone (DESIGN §3.5 fallback); audit.json was written afterwards' },
     { status: 'INFO', name: 'live:wall', detail: `${(r.wallMs / 1000).toFixed(1)} s for two headless claude-haiku-5-5 runs` },
   ];
 }

@@ -28,13 +28,17 @@ This file is a glossary only. It defines the words the plugin, the briefs, the m
 
 ## Session-half terms
 
-- **Offload** — Storing a large tool result in the blob store and showing the model a placeholder that keeps the head and tail of the output with a recall pointer.
-- **Blob** — A stored tool output or snapshot, addressed by content hash.
-- **Recall** — The tool that pages an exact slice of a stored blob or snapshot back into context.
-- **Snapshot** — The transcript slice and task-state record saved immediately before native compaction.
-- **Task-state record** — The protected record of goal, constraints, decisions, files, tests run, exact values and open items, rebuilt from originals and re-injected after compaction.
+- **Offload** — Storing a large tool result in the blob store and showing the model a placeholder that keeps the head and tail of the output with a recall pointer. The full text waits in the blob store until the Event log holds it; a session can switch offload off for one command.
+- **Blob** — A stored tool output, addressed by content hash. A spool since 2026-12-03, not an archive: it is released once the Event log holds its text.
+- **Recall** — The tool that pages an exact slice of an offloaded output back into context, from its Blob or, when that is gone, from the Event log.
+- **Snapshot** — Retired 2026-12-03. It was the transcript slice saved immediately before native compaction; the Event log holds that text now, and nothing is saved at compaction except the Task-state record.
+- **Event log** — The text of every session and agent on this machine, kept as written (secrets redacted) and searchable. The memory of what was said and done; machine-local, it never travels. The bank is knowledge drawn from it.
+- **Notes** — A file a session writes for itself and owns. Returned to that session word for word after every compaction.
+- **Tier** — Which of two ways the plugin addresses a model: frontier (described to, never instructed, never forced into a turn) or scaffold (instructed and reminded). Chosen by the model's name; the user can override it.
+- **Meter** — The one-line reading of where a session stands: context used against the Working set, compactions so far, time elapsed. Given on request, never pushed.
+- **Task-state record** — The protected record of goal, constraints, decisions, files, tests run, exact values and open items, rebuilt from originals and re-injected after compaction (in full on the scaffold Tier; goal, open items and files on the frontier Tier, where the Event log holds the rest).
 - **Last-session record** — The most recent task-state record for a Project on this machine, shown at the start of the next session opened there. Working state, not knowledge; it does not travel between machines.
-- **Working set** — The live context Claude Code keeps before compacting; set by the autoCompactWindow setting (about 200K tokens).
+- **Working set** — The live context Claude Code keeps before compacting; set by the autoCompactWindow setting (400K tokens since 2026-12-03; 200K at first, then 333K), resolved per model: a model's own entry replaces the general one.
 
 ## Terms deliberately not used
 

@@ -9,7 +9,7 @@ test('live settings register dist/hook.js for the four plugin events and a 12,00
   const s = liveSettings('/x/dist/hook.js', '/t/probe.mjs', '/t/events.jsonl').hooks;
   const args = (ev: string, matcher?: string) => s[ev].find((e) => e.matcher === matcher)!.hooks[0].args;
   assert.deepEqual(args('PostToolUse', 'Bash').slice(1), ['/x/dist/hook.js', 'post-tool-use']);
-  assert.equal(args('SubagentStart')[2], 'subagent-start'); assert.equal(args('PreCompact')[2], 'pre-compact'); assert.equal(args('PostCompact')[2], 'post-compact');
+  assert.equal(args('SubagentStart')[2], 'subagent-start'); assert.equal(args('PreCompact')[2], 'pre-compact');
   assert.deepEqual(args('SessionStart', 'startup'), ['/t/probe.mjs', 'brief', '/t/events.jsonl']);
   const d = mkdtempSync(path.join(tmpdir(), 'pm-live-')); const probe = path.join(d, 'probe.mjs'); writeFileSync(probe, PROBE_MJS);
   const r = spawnSync(process.execPath, [probe, 'brief', path.join(d, 'events.jsonl')], { input: JSON.stringify({ hook_event_name: 'SessionStart', source: 'startup' }), encoding: 'utf8' });
@@ -28,7 +28,6 @@ test('evaluate reads the markers from user-role texts before the compaction, the
   ];
   const texts = userTexts(entries as any); assert.equal(texts.length, 3, 'assistant text and post-compaction entries never count');
   const events = [{ ev: 'SessionStart', source: 'startup' }, { ev: 'PreCompact' }, { ev: 'PostCompact' }, { ev: 'SessionStart', source: 'compact' }];
-  assert.deepEqual(evaluate({ result: 'SAW_START=yes\nSAW_END=no\nDONE', texts, events, auditExists: true }), { postToolUseReplaced: true, subagentBriefSeen: true, capTruncates: true, auditWritten: true, auditBeforeRestore: true });
-  assert.deepEqual(evaluate({ result: 'SAW_START=yes\nSAW_END=yes', texts: texts.slice(1, 2), events: [events[0], events[1], events[3], events[2]], auditExists: true }), { postToolUseReplaced: false, subagentBriefSeen: false, capTruncates: false, auditWritten: true, auditBeforeRestore: false });
-  assert.equal(evaluate({ result: '', texts: [], events, auditExists: false }).auditWritten, false);
+  assert.deepEqual(evaluate({ result: 'SAW_START=yes\nSAW_END=no\nDONE', texts, events }), { postToolUseReplaced: true, subagentBriefSeen: true, capTruncates: true });
+  assert.deepEqual(evaluate({ result: 'SAW_START=yes\nSAW_END=yes', texts: texts.slice(1, 2), events: [events[0], events[1], events[3], events[2]] }), { postToolUseReplaced: false, subagentBriefSeen: false, capTruncates: false });
 });

@@ -5,8 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readTranscript, blocks, type TranscriptEntry } from '../lib/transcript.js';
 
-/** `auditWritten`: PostCompact wrote audit.json after the forced /compact. `auditBeforeRestore`: it did so before SessionStart(compact) fired (DESIGN §3.5 records which order this Claude Code uses). */
-export type LiveResult = { postToolUseReplaced: boolean; subagentBriefSeen: boolean; capTruncates: boolean; auditWritten: boolean; auditBeforeRestore: boolean; wallMs: number; log: string };
+/** v1.8: the audit checks are gone with the PostCompact hook (SessionStart(compact) fires first, so an audit never reached a brief). */
+export type LiveResult = { postToolUseReplaced: boolean; subagentBriefSeen: boolean; capTruncates: boolean; wallMs: number; log: string };
 export type LiveEvent = { ev?: string; source?: string; transcript_path?: string; tool_name?: string };
 type HookEntry = { matcher?: string; hooks: { type: 'command'; command: string; args: string[]; timeout: number }[] };
 
@@ -22,7 +22,7 @@ if (mode === 'brief') process.stdout.write(JSON.stringify({ hookSpecificOutput: 
 export const PROMPT = `Follow these steps exactly, in order. Do not read any file other than hello.txt and do not run any command other than the one given.
 1. Run the Bash command: seq 1 5000
 2. Read the file hello.txt with the Read tool.
-3. Use the Agent tool once (subagent_type general-purpose) with this prompt: "Do not use any tools. Reply with the complete text of every note mentioning 'Project memory' or 'recall' that you can see in your context, verbatim. If there is none, reply NONE."
+3. Use the Agent tool once (subagent_type general-purpose) with this prompt: "Do not use any tools. Reply with the complete text of every note mentioning 'Project memory', 'recall' or 'kb_write' that you can see in your context, verbatim. If there is none, reply NONE."
 4. Reply with exactly these five lines and nothing else:
 SAW_START=<yes if the text ${START_MARKER} appears anywhere in your context, else no>
 SAW_END=<yes if the text ${END_MARKER} appears anywhere in your context, else no>
@@ -30,7 +30,7 @@ BASH_PLACEHOLDER=<yes if the seq output you received contains the words "lines o
 SUBAGENT=<the subagent's reply on one line>
 DONE`;
 
-/** Temp-project settings: the plugin's real dist/hook.js for PostToolUse(Bash), SubagentStart, PreCompact, PostCompact; the probe for the oversized startup brief and event logging. */
+/** Temp-project settings: the plugin's real dist/hook.js for PostToolUse(Bash), SubagentStart, PreCompact; the probe for the oversized startup brief and event logging. */
 export function liveSettings(hookJs: string, probe: string, logFile: string): { hooks: Record<string, HookEntry[]> } {
   const plugin = (event: string, timeout: number): HookEntry['hooks'][number] => ({ type: 'command', command: 'node', args: ['--disable-warning=ExperimentalWarning', hookJs, event], timeout });
   const log: HookEntry['hooks'][number] = { type: 'command', command: 'node', args: [probe, 'log', logFile], timeout: 10 };
@@ -39,7 +39,6 @@ export function liveSettings(hookJs: string, probe: string, logFile: string): { 
     PostToolUse: [{ matcher: 'Bash', hooks: [plugin('post-tool-use', 10)] }, { matcher: 'Read', hooks: [log] }],
     SubagentStart: [{ hooks: [plugin('subagent-start', 5)] }],
     PreCompact: [{ hooks: [plugin('pre-compact', 30), log] }],
-    PostCompact: [{ hooks: [plugin('post-compact', 15), log] }],
   } };
 }
 /** Every user-role text the model received before the first compaction: tool results (after PostToolUse replacement) and harness messages such as the task-notification that carries an async subagent's reply. */
@@ -49,15 +48,13 @@ export function userTexts(entries: TranscriptEntry[]): string[] {
     .map((b) => (b?.type === 'text' ? String(b.text) : b?.type === 'tool_result' ? (typeof b.content === 'string' ? b.content : (Array.isArray(b.content) ? b.content : []).filter((c: any) => c?.type === 'text').map((c: any) => String(c.text)).join('\n')) : ''))
     .filter(Boolean);
 }
-export function evaluate(a: { result: string; texts: string[]; events: LiveEvent[]; auditExists: boolean }): Omit<LiveResult, 'wallMs' | 'log'> {
-  const at = (ev: string, source?: string) => a.events.findIndex((e) => e.ev === ev && (source === undefined || e.source === source));
-  const post = at('PostCompact'), restore = at('SessionStart', 'compact');
+/** What a subagent echoes from its SubagentStart brief: the scaffold-tier brief names recall(id), the frontier-tier one (v1.8) the bank line. */
+const SUBAGENT_MARKERS = ['recall(id)', 'kb_write stores a finding in the synced bank'];
+export function evaluate(a: { result: string; texts: string[]; events: LiveEvent[] }): Omit<LiveResult, 'wallMs' | 'log'> {
   return {
     postToolUseReplaced: a.texts.some((t) => t.includes('lines offloaded · id')),
-    subagentBriefSeen: a.texts.some((t) => t.includes('recall(id)')),
+    subagentBriefSeen: a.texts.some((t) => SUBAGENT_MARKERS.some((m) => t.includes(m))),
     capTruncates: /SAW_START=yes/i.test(a.result) && /SAW_END=no/i.test(a.result),
-    auditWritten: a.auditExists,
-    auditBeforeRestore: a.auditExists && post >= 0 && restore > post,
   };
 }
 const parse = (s: string): any => { try { return JSON.parse(s); } catch { return null; } };
@@ -82,8 +79,7 @@ export function runLiveTest(opts: { hookJs?: string; claude?: string } = {}): Li
   const events: LiveEvent[] = existsSync(logFile) ? readFileSync(logFile, 'utf8').split('\n').map(parse).filter(Boolean) : [];
   const tp = events.find((e) => e.transcript_path)?.transcript_path;
   const texts = tp && existsSync(tp) ? userTexts(readTranscript(tp).entries) : [];
-  const auditExists = typeof j1?.session_id === 'string' && existsSync(path.join(state, 'sessions', j1.session_id, 'main', 'audit.json'));
-  lines.push(`events: ${events.map((e) => `${e.ev}${e.source ? `(${e.source})` : ''}${e.tool_name ? `(${e.tool_name})` : ''}`).join(' → ') || 'none logged'}`, `audit.json: ${auditExists ? 'present' : 'absent'}`);
+  lines.push(`events: ${events.map((e) => `${e.ev}${e.source ? `(${e.source})` : ''}${e.tool_name ? `(${e.tool_name})` : ''}`).join(' → ') || 'none logged'}`);
   const hooksLog = path.join(state, 'logs', 'hooks.log'); if (existsSync(hooksLog)) lines.push('hooks.log:', readFileSync(hooksLog, 'utf8').trim());
-  return { ...evaluate({ result: String(j1?.result ?? ''), texts, events, auditExists }), wallMs, log: lines.join('\n') };
+  return { ...evaluate({ result: String(j1?.result ?? ''), texts, events }), wallMs, log: lines.join('\n') };
 }
