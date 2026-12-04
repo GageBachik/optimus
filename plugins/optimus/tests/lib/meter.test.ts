@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, utimesSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, utimesSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 process.env.OPTIMUS_HOME = mkdtempSync(path.join(tmpdir(), 'pm-'));
@@ -48,7 +48,8 @@ test('meterLine: no turn yet, an empty file and a missing file each say so inste
   assert.match(meterLine(path.join(dir, 'gone.jsonl'), settings400, {}), /^no transcript at /);
 });
 test('runMeter: the newest main transcript of the working directory\'s project, from a subfolder too; --session picks one; no transcript is exit 1', () => {
-  const proj = mkdtempSync(path.join(tmpdir(), 'my proj-')), sub = path.join(proj, 'src', 'deep'); mkdirSync(sub, { recursive: true });
+  // realpath: on macOS tmpdir() is /var/…, a link to /private/var/…, and process.cwd() after chdir reports the resolved path.
+  const proj = realpathSync(mkdtempSync(path.join(tmpdir(), 'my proj-'))), sub = path.join(proj, 'src', 'deep'); mkdirSync(sub, { recursive: true });
   const pd = path.join(root, claudeProjectDirName(path.resolve(proj))); mkdirSync(path.join(pd, 'new-session', 'subagents'), { recursive: true });
   const old = write('old-session.jsonl', [user('2026-12-01T10:00:00.000Z'), asst('2026-12-01T10:30:00.000Z', usage(0, 50000, 0), 'claude-haiku-5-5')], pd);
   const cur = write('new-session.jsonl', [user('2026-12-03T10:00:00.000Z'), asst('2026-12-03T10:10:00.000Z', usage(0, 120000, 0))], pd);

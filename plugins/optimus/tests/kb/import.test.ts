@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 process.env.OPTIMUS_HOME = mkdtempSync(path.join(tmpdir(), 'pm-')); process.env.OPTIMUS_BANK = mkdtempSync(path.join(tmpdir(), 'bank-'));
@@ -120,6 +120,27 @@ test('a workspace root directly under the home (~/projects, Desktop, …) is no 
   assert.deepEqual(importSerena(db, bank, [projects, path.join(home, 'Desktop')], home), { files: 3, created: 3, unchanged: 0, moved: 0 });
   assert.deepEqual(importClaudeMemory(db, bank, home), { files: 1, created: 1, unchanged: 0, moved: 0 });
   assert.deepEqual((db.sql.prepare('SELECT project, title FROM note ORDER BY title').all() as any[]).map((r) => [r.project, r.title]), [[null, 'd'], [null, 'm'], ['repo', 'r'], [null, 'w']]);
+});
+
+test('auto-memory whose project folder and transcripts are gone: the dashed name labels a new note but never moves an existing one', () => {
+  // 2026-12-03 on the Mac: ~/projects/yolo and ~/projects/prediction were deleted, their transcripts too, their memory/ folders kept; `kb import all`
+  // moved 82 notes from `yolo`/`prediction` to `-Users-loser-projects-yolo`/`…-prediction`, the dashed directory name the importer falls back on.
+  const home = mkdtempSync(path.join(tmpdir(), 'home-')), repo = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'gone-repo-')));
+  const projDir = path.join(home, '.claude', 'projects', repo.replace(/[^A-Za-z0-9]/g, '-'));
+  put(path.join(repo, '.kb.json'), JSON.stringify({ project_id: 'gone', domain: 'trading' }));
+  put(path.join(projDir, 'memory', 'a.md'), 'kept memory\n');
+  const db = openDb(path.join(process.env.OPTIMUS_HOME!, 'gone.sqlite'));
+  assert.deepEqual(importClaudeMemory(db, bank, home), { files: 1, created: 1, unchanged: 0, moved: 0 });
+  const id = (db.sql.prepare('SELECT id FROM note').get() as { id: string }).id;
+  assert.equal(getNote(db, id)!.project, 'gone');
+  rmSync(repo, { recursive: true, force: true }); // the folder is deleted; no transcript names its cwd
+  const before = snapshot(bank);
+  assert.deepEqual(importClaudeMemory(db, bank, home), { files: 1, created: 0, unchanged: 1, moved: 0 });
+  assert.deepEqual([getNote(db, id)!.project, getNote(db, id)!.domain], ['gone', 'trading'], 'the guess does not overwrite the attribution made when the folder existed');
+  assert.deepEqual(snapshot(bank), before);
+  put(path.join(projDir, 'memory', 'b.md'), 'a new memory after the folder went\n');
+  assert.deepEqual(importClaudeMemory(db, bank, home), { files: 2, created: 1, unchanged: 1, moved: 0 });
+  assert.equal((db.sql.prepare("SELECT project FROM note WHERE id<>?").get(id) as { project: string }).project, path.basename(projDir), 'a new note still gets the dashed name');
 });
 
 test('re-import after the attribution changed (a .kb.json appeared) moves the existing note: project and domain updated, re-exported, counted as moved', () => {
